@@ -848,6 +848,20 @@ def cmd_gate(a):
             if r.returncode != 0:
                 problems.append("test results evidence rejected: " + "; ".join(
                     l for l in r.stdout.splitlines() if l.startswith("FAIL")))
+            # engineering-evidence layer: test tamper, review budget, mutation score
+            globs = CFG.get("paths", {}).get("test_globs") or ["**/*.test.*", "**/*.spec.*", "**/test_*.py", "**/tests/**/*.*"]
+            tamper = _ev.tamper_check(ROOT, wi.id, globs)
+            if tamper:
+                problems.append("test tamper-check failed: " + "; ".join(tamper))
+            maxl = CFG.get("quality", {}).get("review_budget_max_lines", 400)
+            problems += _ev.check_budget(ROOT, wi.id, CFG.get("git", {}).get("main_branch", "main"), maxl)
+            thr = CFG.get("quality", {}).get("mutation_threshold")
+            if thr is not None:
+                mut = _ev.load_results(ROOT).get(wi.id, {}).get("mutation")
+                if mut is None:
+                    problems.append(f"no mutation record for {wi.id} — run 'evidence.py mutation-run' before DoD")
+                elif (mut.get("score") or 0) * 100 < thr:
+                    problems.append(f"mutation score {mut.get('score')} < threshold {thr} — tests do not catch broken code")
         else:
             print("NOTE not a git repo — revision-bound evidence checks skipped")
         if a.run and not run_checks(None, quiet=True):

@@ -137,6 +137,12 @@ class EvidenceGates(plugin.Project):
                 "TC-WI02-001": dict(expected="x", actual="x", timestamp="2026-01-01T10:00:00", artifact="evidence/1.png"),
                 "TC-WI02-002": dict(expected="y", actual="y", timestamp="2026-01-01T10:05:00", artifact="evidence/2.png"),
             })), encoding="utf-8")
+        # engineering-evidence layer: a passing mutation record (as 'evidence.py mutation-run' would leave),
+        # so the DoD gate's mutation_threshold check (config.tmpl.json default: 70) is satisfied too
+        (self.tmp / ".wf" / "evidence").mkdir(parents=True, exist_ok=True)
+        (self.tmp / ".wf" / "evidence" / "results.json").write_text(json.dumps({
+            "WI-02-auth-login": {"mutation": {"score": 0.9, "killed": 9, "survived": 1}}
+        }), encoding="utf-8")
         r = self.wf("set-status", "WI-02", "Done", "--by", "wf-wi-finalize", ok=False)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("Human Approved → Done", r.stdout)
