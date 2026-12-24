@@ -24,8 +24,14 @@ Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/findings.md`, `.wf/rules/s
    c. **Fix the root cause**, not the symptom; check sibling code for the same defect.
    d. Test green → commit `fix(<module>): <summary> [RV-WInn-nnn]` →
       `wf.py update-finding <ID> --status Fixed --by Fix-N --note "<what changed>, test <name>, <sha>"`.
+      **Debug journal** (method, not flailing): `python .wf/scripts/evidence.py record-fix --wi <WI>
+      --finding <ID> --hypothesis "<what you believed was wrong>" --test "<the failing test that
+      proved it>" --result "<outcome>"` — every fix is hypothesis → test → result.
    e. **Disputed** (finding wrong or not worth it) → `wf.py update-finding <ID> --status "Won't Fix?"
       --by Fix-N --note "<justification>"` — the human decides at human review.
+   f. **Test changes are authorized, never silent**: if a fix legitimately requires changing a test,
+      `python .wf/scripts/evidence.py allow-tamper --wi <WI> --path <test file> --finding <ID>
+      --note "<why the test itself had to change>"` — otherwise the DoD tamper-check fails.
 4. **Self-check** — `python .wf/scripts/wf.py check`, E2E suite, `wf.py trace <WI> --code`. All green.
    Never weaken or delete a test to get there.
 5. `wf.py set-status <WI> Fixed --by wf-wi-fix --note "Fix-N: <n> fixed, <n> disputed"`.

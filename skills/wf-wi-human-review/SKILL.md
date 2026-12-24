@@ -23,6 +23,9 @@ their decision. Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/findings.m
    - `Won't Fix?` findings with the fixer's justification and the rejudge opinion;
    - ADRs made in this WI.
 3. **Ask for the verdict** (one message, clear options):
+   - **Comprehension first**: the human answers the § 8 questions (Q-WI-n: core mechanism,
+     rejected alternative, risk surface) IN THEIR OWN WORDS before any Approve. An approver who
+     cannot state the mechanism was never a reviewer — record their answers in the pack.
    - **Approve** — plus a decision per `Won't Fix?` item (approve → `Won't Fix`; reject → `Open`)
      and optionally which Minor findings must be fixed now. Each Won't Fix verdict is a judgment
      sample: `python .wf/scripts/decisions.py wont-fix --wi <WI> --finding <ID> --verdict

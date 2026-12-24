@@ -831,6 +831,8 @@ def cmd_gate(a):
         hr = read(d / "human-review.md")
         if not re.search(r"\*\*Decision:\*\*\s*Approve\b", hr):
             problems.append("human-review.md has no recorded 'Decision: Approve'")
+        if not re.search(r"\*\*Decision:\*\*\s*Approve\b[\s\S]*Q-WI\d+-", hr) and "comprehension" in hr.lower():
+            problems.append("human-review.md comprehension questions present but Decision came before answers — record answers before approving")
         gaps, _ = trace(wi.id, code=True, quiet=True)
         problems += [f"trace: {g}" for g in gaps]
         # P0 gaps: review evidence, revision-bound approval, executed test results

@@ -32,7 +32,15 @@
 | ADR | Title |
 |---|---|
 
-## 8. Verdict
+## 8. Comprehension (answer before approving — P11 means understanding, not clicking)
+- **Q-WI{{N}}-1:** Why was this built this way — the core mechanism in one sentence?
+  - *A:*
+- **Q-WI{{N}}-2:** Name one alternative that was considered and rejected.
+  - *A:*
+- **Q-WI{{N}}-3:** What does this change touch that could break elsewhere (risk surface)?
+  - *A:*
+
+## 9. Verdict
 - **Decision:** Approve | Request changes
 - **Reviewer:** {{name}} · **Date:** {{date}}
 - **Notes:**

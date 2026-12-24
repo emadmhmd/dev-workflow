@@ -20,8 +20,11 @@ Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/docs-policy.md`, `.wf/rule
    `| Item | From WI | Module | Severity | Title |`), then
    `wf.py update-finding <ID> --status Backlog --by wf-wi-finalize --note "moved to plan backlog"`.
 3. **DoD gate** — `python .wf/scripts/wf.py gate dod <WI> --run` (tasks, findings, human approval,
-   TC → test mapping, lint/types/tests/build) + coverage (`commands.coverage` ≥
+   TC → test mapping, lint/types/tests/build, **+ evidence checks: test tamper, review budget,
+   mutation score**) + coverage (`commands.coverage` ≥
    `quality.coverage_threshold`) + E2E suite green + the judgement items in `dod.md`.
+   Before it: run `python .wf/scripts/evidence.py mutation-run --wi <WI> --command "<unit test cmd>"`
+   (only if `quality.mutation_threshold` is set) — tests must FAIL on deliberately broken code.
    Any failure → stop, report, status unchanged (suggest `wf-wi-fix` or the specific action).
 4. **Docs to as-built** (doc-writer): SDD (ERD, flows) and the API contract match the code;
    code-register rows for new/changed modules; `automation-test-cases.md` statuses → Passing;

@@ -21,6 +21,10 @@ stop and tell the user to run this command in a **new session** (or produce the 
 1. **Preamble**; `wf.py set-status <WI> "In Review" --by wf-wi-review`.
    Ensure `docs/specs/<WI>/findings.md` exists (`wf.py add-round` / `add-finding` create it from the
    template). Compute the diff: `git diff <main>...wi/<WI>` (+ untracked files).
+   **Review budget** (evidence.py): `python .wf/scripts/evidence.py budget` — if the diff exceeds
+   `quality.review_budget_max_lines` (default 400), STOP: split the WI instead of reviewing a giant diff.
+   **Test baseline** (evidence.py): `python .wf/scripts/evidence.py record-baseline --wi <WI>` —
+   freeze sha256 of every test file NOW; the DoD gate will fail if tests silently change later.
 2. **Run the dimensions** — in parallel where write sets allow (all reviewers only append findings
    through `wf.py add-finding`, which is lock-safe). Every finding uses `"source": "Review"`.
 
