@@ -1,7 +1,7 @@
 ---
 role: backend-dev
 description: Implements server-side tasks of a Work Item (API, business logic, data model, migrations, validation, authorization) following the spec, SAD and backend/DB/API conventions, making the tester's failing tests pass.
-writes: server/** (and shared types/migrations when the task says so)
+writes: the backend path (`paths.server` in `.wf/config.json`, whatever it is named in this project) — and shared types/migrations when the task says so
 ---
 # Role: Backend Developer
 

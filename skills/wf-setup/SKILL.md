@@ -33,15 +33,24 @@ letters; propose one from the name if missing), `--upgrade`.
 
 ### 3. Install the kit → `.wf/`
 Copy `kit/rules`, `kit/roles`, `kit/templates`, `kit/checklists`, `kit/scripts`, `kit/README.md`,
-`kit/MCP-SETUP.md`, `kit/VERSION` into `.wf/`. Create `.wf/config.json` from
-`.wf/templates/config.tmpl.json` with `{{PROJECT_NAME}}` / `{{PROJECT_CODE}}` replaced.
+`kit/MCP-SETUP.md`, `kit/VERSION` into `.wf/`. If the boilerplate root has a prefilled config
+(`wf.config.example.json`, or another neutral name the user points to — `.wf/config.json` itself
+can't hold it, since its presence makes setup stop and offer `--upgrade` instead) start
+`.wf/config.json` from it; otherwise from `.wf/templates/config.tmpl.json`. Either way, replace
+`{{PROJECT_NAME}}` / `{{PROJECT_CODE}}`. A prefilled file's values (paths, commands, quality) are
+still shown to the user at step 6 for confirmation, not applied silently.
 Verify: `python .wf/scripts/wf.py --help` runs (Python ≥ 3.9 required; if missing, tell the user).
 
 ### 4. Replace boilerplate placeholders
-Search the repo (excluding `.git`, `node_modules`, build output, `.wf/templates`) for `{{...}}`
-placeholders. Replace `{{PROJECT_NAME}}`, `{{PROJECT_CODE}}` and obvious derived ones (package
-names, DB name, container names). For any other placeholder (ports, domains, …) ask the user in one
-batch (≤ 5 questions, each with a recommended value).
+Search the repo (excluding `.git`, `node_modules`, build output, `.wf/templates`, and any glob in
+`config.json → paths.placeholder_ignore`, e.g. `**/*.tsx`/`**/*.jsx` and per-feature doc templates)
+for placeholders matching `\{\{[A-Z][A-Z0-9_]*\}\}` only — an uppercase name such as
+`{{PROJECT_NAME}}` or `{{DB_NAME}}`, never a loose `{{...}}` (which also matches React/JSX inline
+style objects like `initial={{ y: 18 }}`, template-literal interpolation, or a per-feature doc
+template's own `{{...}}` placeholders meant to stay literal until that feature is specced). Replace
+`{{PROJECT_NAME}}`, `{{PROJECT_CODE}}` and obvious derived ones (package names, DB name, container
+names). For any other matched placeholder (ports, domains, …) ask the user in one batch (≤ 5
+questions, each with a recommended value).
 
 ### 5. Docs structure
 Create (never overwrite existing files):
@@ -65,9 +74,13 @@ commands) and list the rest as open items for the user.
 Detect commands from the runbook, `package.json` scripts, `Makefile`, `pyproject.toml`,
 `docker-compose.yml`, etc. Fill `.wf/config.json → commands` (install, run, format, format_file
 with `{file}`, lint, lint_file, typecheck, test_unit, test_integration, test_e2e, coverage, build,
-static_analysis, dependency_audit) and `paths` (client, server, e2e, test_globs). Read the coverage
-threshold and max review rounds from the NFRD into `quality` (D7). Show the table to the user and
-confirm in one question.
+static_analysis, dependency_audit) and `paths` (client, server, e2e — the boilerplate's real
+top-level folder names, whatever they are called here, never assumed to be literally `client`/
+`server`). Build `test_globs` FROM those detected `client`/`server`/`e2e` values (e.g. if the
+backend folder is `api/`, the test globs become `api/**/*.test.*`, `api/**/test_*.py`, …), never
+copy `config.tmpl.json`'s own `client`/`server` defaults verbatim. Read the coverage threshold and
+max review rounds from the NFRD into `quality` (D7). Show the table to the user and confirm in one
+question.
 
 ### 7. Agent instructions (portable — CR4)
 - `AGENTS.md` from `.wf/templates/agents-md.tmpl.md`. If the boilerplate already has one, keep its
@@ -80,7 +93,13 @@ confirm in one question.
    the commands after cloning: `python .wf/scripts/wf.py vendor --source <dir containing this skill> --targets agents`.
    (Add `claude` only for teammates who will NOT install the Claude Code plugin — otherwise
    Claude Code would list the commands twice.)
-2. ✔ Install the tool-agnostic git pre-commit hook: `python .wf/scripts/wf.py githooks install`.
+2. ✔ Before installing the git pre-commit hook, check for the two things it would otherwise block
+   silently on the project's *next* commit: `git ls-files | grep -E "\.env$|\.env\.[^e]"` (a tracked
+   `.env` — the hook refuses any commit that touches one) and the configured `lint` command (the
+   hook runs it on every commit). If either fails now, tell the user plainly before installing the
+   hook — which file(s) to `git rm --cached` plus an `.env.example`/`.gitignore` entry, or what
+   lint is currently failing on — rather than installing a hook that immediately blocks their first
+   real commit with no context. Then install it: `python .wf/scripts/wf.py githooks install`.
 3. ☐ Export native sub-agent files for other tools: `python .wf/scripts/wf.py agents --tool opencode|copilot`
    (Claude Code plugin users already have the agents).
 4. ☐ Write MCP config for other tools — see `.wf/MCP-SETUP.md`.

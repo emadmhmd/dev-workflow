@@ -16,12 +16,22 @@ import subprocess
 import sys
 from pathlib import Path
 
-FIXED = [
+FIXED_ALWAYS = [
     r"^docs/01-methodology/",
-    r"^docs/04-tech-specs/sad\.md$",
-    r"^docs/04-tech-specs/nfrd\.md$",
     r"^docs/04-tech-specs/conventions/",
 ]
+
+
+def fixed_patterns(cfg: dict) -> list[str]:
+    """Runbook/SAD/NFRD paths come from config (paths.runbook/sad/nfrd), so a project that
+    keeps them elsewhere is still guarded; the methodology/ and conventions/ folders stay fixed."""
+    paths = cfg.get("paths", {})
+    custom = [
+        paths.get("runbook", "docs/01-methodology/runbook.md"),
+        paths.get("sad", "docs/04-tech-specs/sad.md"),
+        paths.get("nfrd", "docs/04-tech-specs/nfrd.md"),
+    ]
+    return FIXED_ALWAYS + [rf"^{re.escape(p)}$" for p in custom if p]
 
 
 def main():
@@ -68,7 +78,7 @@ def main():
             return 0
 
         if mode == "pre":
-            if hooks.get("warn_fixed_docs", True) and any(re.search(rx, rel) for rx in FIXED):
+            if hooks.get("warn_fixed_docs", True) and any(re.search(rx, rel) for rx in fixed_patterns(cfg)):
                 reason = (f"'{rel}' is a FIXED document. Changes require an Accepted ADR "
                           "(.wf/rules/docs-policy.md). Exception: appending to the 'Lessons' section of a "
                           "conventions file during wf-wi-finalize, or a kit upgrade of methodology.md.")

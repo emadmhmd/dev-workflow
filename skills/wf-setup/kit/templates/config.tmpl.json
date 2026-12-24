@@ -10,6 +10,10 @@
     "plan": "docs/03-product/implementation-plan.md",
     "frd": "docs/03-product/frd.md",
     "tracker_xlsx": "docs/03-product/implementation-tracker.xlsx",
+    "runbook": "docs/01-methodology/runbook.md",
+    "sad": "docs/04-tech-specs/sad.md",
+    "nfrd": "docs/04-tech-specs/nfrd.md",
+    "placeholder_ignore": ["**/*.tsx", "**/*.jsx", "docs/specs/**"],
     "test_globs": ["client/**/*.test.*", "client/**/*.spec.*", "server/**/*.test.*", "server/**/*.spec.*", "server/**/test_*.py", "e2e/**/*.spec.*", "**/tests/**/*.*"]
   },
   "commands": {

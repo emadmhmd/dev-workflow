@@ -1407,8 +1407,11 @@ def cmd_doctor(a):
         for k in ("lint", "typecheck", "test_unit", "build"):
             if not CFG.get("commands", {}).get(k):
                 issues.append(f"commands.{k} is empty in .wf/config.json")
+    paths = CFG.get("paths", {})
     for p in ("AGENTS.md", "docs/00-registers/doc-register.md", "docs/01-methodology/methodology.md",
-              "docs/01-methodology/runbook.md", "docs/04-tech-specs/sad.md", "docs/04-tech-specs/nfrd.md"):
+              paths.get("runbook", "docs/01-methodology/runbook.md"),
+              paths.get("sad", "docs/04-tech-specs/sad.md"),
+              paths.get("nfrd", "docs/04-tech-specs/nfrd.md")):
         if not (ROOT / p).exists():
             issues.append(f"missing {p}")
     if PLAN.exists():

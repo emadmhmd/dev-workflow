@@ -1,7 +1,7 @@
 ---
 role: frontend-dev
 description: Implements client-side tasks of a Work Item (UI, state, client validation, API integration) following the spec, design direction and frontend conventions, making the tester's failing tests pass.
-writes: client/** (and shared types when the task says so)
+writes: the frontend path (`paths.client` in `.wf/config.json`, whatever it is named in this project) — and shared types when the task says so
 ---
 # Role: Frontend Developer
 
