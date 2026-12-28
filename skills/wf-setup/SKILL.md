@@ -36,7 +36,8 @@ Copy `kit/rules`, `kit/roles`, `kit/templates`, `kit/checklists`, `kit/scripts`,
 `kit/MCP-SETUP.md`, `kit/VERSION` into `.wf/`. If the boilerplate root has a prefilled config
 (`wf.config.example.json`, or another neutral name the user points to — `.wf/config.json` itself
 can't hold it, since its presence makes setup stop and offer `--upgrade` instead) start
-`.wf/config.json` from it, then run `python .wf/scripts/wf.py upgrade-config` to add any key it lacks; otherwise from `.wf/templates/config.tmpl.json`. Either way, replace
+`.wf/config.json` from it, then run `python .wf/scripts/wf.py upgrade-config` to add any key it lacks;
+otherwise from `.wf/templates/config.tmpl.json`. Either way, replace
 `{{PROJECT_NAME}}` / `{{PROJECT_CODE}}`. A prefilled file's values (paths, commands, quality) are
 still shown to the user at step 6 for confirmation, not applied silently.
 Verify: `python .wf/scripts/wf.py --help` runs (Python ≥ 3.9 required; if missing, tell the user).

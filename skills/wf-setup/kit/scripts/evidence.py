@@ -345,7 +345,7 @@ def record_approval(root: Path, wi_id: str, reviewer: str, decision: str, notes:
         die("--reviewer must be the human's real name")
     label = {"approve": "Approve", "request-changes": "Request changes"}[decision]
     if label == "Approve":
-        gaps = check_comprehension(text)
+        gaps = check_comprehension(text) + review_errors(root, p.parent, cfg)
         if gaps:
             die("cannot record an approval yet: " + "; ".join(gaps))
     head = require_clean_code(root, cfg)

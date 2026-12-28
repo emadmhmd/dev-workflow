@@ -280,6 +280,15 @@ class Lifecycle(plugin.Project):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("not answered", r.stderr)
 
+    def test_no_approval_for_unreviewed_code(self):
+        self.implement()
+        self.review()
+        self.write("api/login.py", CODE + "\n# later\n")
+        self.commit("feat: after review")
+        self.fill_pack()
+        r = self.tool("evidence.py", "record-approval", "--wi", WI, "--reviewer", "Jane", "--decision", "approve", ok=False)
+        self.assertIn("review.json is out of date", r.stderr)
+
     def test_missing_and_empty_baseline(self):
         self.ready()
         p = self.tmp / ".wf/evidence/results.json"

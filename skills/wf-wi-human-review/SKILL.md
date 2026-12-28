@@ -36,7 +36,8 @@ their decision. Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/findings.m
    - Copy the human's own answers into § 8, then `python .wf/scripts/evidence.py record-approval --wi <WI>
      --reviewer "<their name>" --decision approve|request-changes --notes "<their words>"`. It fills
      § Verdict with the date and the reviewed revision; never type a hash, and never answer § 8 for them.
-     If it refuses because the code changed, the review is out of date: run `wf-wi-review` again.
+     If it refuses because `review.json` is missing or out of date, the code was not reviewed as it is now:
+     stop and tell the user to have it reviewed again.
    - `Won't Fix?` decisions → `wf.py update-finding <ID> --status "Won't Fix"|Open --by Human --note "…"`.
    - Each change request → `wf.py add-finding` with `"source": "Human"`, `"dimension": "HUMAN"`.
    - `wf.py add-round --wi <WI> --type Human --by "<reviewer>" --verdict "<Approve|Request changes>"`.
