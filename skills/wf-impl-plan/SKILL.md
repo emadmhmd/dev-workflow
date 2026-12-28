@@ -9,7 +9,8 @@ metadata:
 # wf-impl-plan — Step 2: implementation plan (= tracker)
 
 Read: `.wf/rules/conventions-for-agents.md`, `.wf/rules/id-scheme.md`, `.wf/rules/lifecycle.md`,
-`docs/03-product/frd.md`, `docs/04-tech-specs/sdd.md`, `docs/03-product/project-overview.md` (MVP).
+`docs/03-product/frd.md`, `docs/04-tech-specs/sdd.md`, `docs/03-product/project-overview.md` (project
+type and scope).
 Role: `doc-writer` (optional). Mission: `python .wf/scripts/wf.py mission start wf-impl-plan`.
 
 ## Procedure (new plan)
@@ -20,7 +21,8 @@ Role: `doc-writer` (optional). Mission: `python .wf/scripts/wf.py mission start 
 4. **Vertical slices** — each WI delivers something demoable/testable end to end (schema + API + UI
    + tests). Exception: wide mechanical refactors use expand → migrate (batches) → contract WIs.
    Prefactoring that makes later slices easy goes first.
-5. **Priority** — MoSCoW from the FRD; Must first within dependency constraints; Won't FRs are not planned.
+5. **Priority** — by project type: MVP → everything inside the boundary first; POC → the shortest path to an
+   answer, nothing else; full build → phase by phase. Then MoSCoW from the FRD; Must first within dependency constraints; Won't FRs are not planned.
 6. **Group into WIs** — topological order, clustered by module (one module, max two), **3–8 tasks**,
    one focused session each. **Size against the review budget:** read `quality.review_budget_max_lines` from
    `.wf/config.json` and estimate each WI's changed *source* lines (tests, docs, lock and generated files

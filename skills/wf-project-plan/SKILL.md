@@ -22,6 +22,9 @@ deliverables below, grouped by the areas in `.wf/templates/questionnaire.md`, ea
 Must / Should / Could.
 
 ### 2. Grill (questionnaire)
+- **Project type first.** Ask question 0 on its own: MVP, POC or full build, with a recommendation from the
+  brainstorm. Everything about scope follows from it: never ask a full build what can wait for v2, or a POC
+  for a release plan.
 - Map the open decisions as a **design tree**; the **frontier** is every decision whose
   prerequisites are settled. Ask the frontier in rounds of **≤ 5 numbered questions**,
   highest impact first, each with your **recommended answer** (word it so "yes" accepts):
@@ -39,15 +42,20 @@ Must / Should / Could.
 
 ### 3. Challenge (devil's advocate)
 One round from questionnaire § H: contradictions, roles missing from flows or the matrix, risky
-assumptions, features that can leave the MVP. Confirm the **MVP boundary** explicitly.
+assumptions, and the scope question for this project type. Confirm the **scope** explicitly: the MVP boundary, what
+the POC tests and how it is judged, or the full scope with its phases.
 
 ### 4. Constitution check
 Confirm SAD, NFRD and conventions apply as-is. Every deviation → ADR (`wf-adr` flow) + a
 *Project Overrides* row in the doc register. Record project-specific NFR additions as ADRs too.
+**POC:** offer to relax what a throwaway build doesn't need (coverage and mutation thresholds, performance
+budgets, SEO, hardening) as **one** ADR that lists each relaxation, plus the matching `quality` values in
+`.wf/config.json`. Never relax authentication, authorization, secret handling or the protection of real
+personal data. State in the ADR that the code must not go to production without a new decision.
 
 ### 5. Write the deliverables (doc-writer, from templates)
 - `docs/03-product/project-overview.md` — problem, goals + KPIs, roles summary, scope / out of scope,
-  MVP, assumptions, constraints, risks.
+  the block for the project type (MVP boundary, what the POC tests, or phases), assumptions, constraints, risks.
 - `docs/03-product/frd.md` — glossary, modules, FRs `FR-<MOD>-nnn` with MoSCoW, **roles matrix**
   (role × capability CRUD), **attribute validation catalogue** (entity.field → type, required,
   rules, default, message), business rules `BR-…`, user journeys, open questions.

@@ -4,11 +4,19 @@ Ask in rounds of ≤ 5, only questions whose answer is not already in `docs/02-b
 code. Work the **frontier**: ask only questions whose prerequisites are settled. Each question
 carries a recommended answer; "yes" accepts it.
 
+## 0. Project type (ask first, on its own)
+0. What are we building: an **MVP** (first release, more to follow), a **POC** (test an idea, probably
+   thrown away) or a **full build** (the whole scope is committed)? It decides question 4.
+
 ## A. Vision & goals
 1. What problem, for whom, and what do they do today instead?
 2. What does success look like in 3/6/12 months (KPIs with targets)?
 3. What is uniquely true about this product vs alternatives?
-4. What is the MVP boundary — what can wait for v2?
+4. By project type:
+   - *MVP:* What is the MVP boundary — what can wait for v2?
+   - *POC:* What exactly are we testing, what result means yes or no, and by when? What is deliberately
+     left out (performance, polish, edge cases, production hardening)?
+   - *Full build:* What is in scope and what is out? Is it delivered in phases, and which ones?
 
 ## B. Users & roles
 5. Which user types exist? What can each create/read/update/delete?
@@ -46,4 +54,5 @@ carries a recommended answer; "yes" accepts it.
 - Contradictions between stated goals and scope.
 - Roles that exist in flows but not in the roles matrix (and vice versa).
 - Risky assumptions (third-party limits, data availability, legal).
-- Features that can move out of MVP without hurting the goals.
+- *MVP:* features that can move out without hurting the goals. *POC:* anything that doesn't help answer
+  the question being tested. *Full build:* scope with no goal behind it.
