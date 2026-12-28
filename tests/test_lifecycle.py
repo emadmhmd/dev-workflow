@@ -1,0 +1,410 @@
+"""One Work Item from baseline to Done with the documented commands only: no --force and no evidence
+file written by the test (7.30). Every negative case starts from the same passing state."""
+import json
+import re
+import shutil
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_plugin as plugin  # noqa: E402
+
+PY = sys.executable
+WI = "WI-02"
+FULL = "WI-02-auth-login"
+
+# A real, tiny test runner: runs test_* functions, writes JUnit XML and coverage.py-style JSON.
+RUNNER = '''
+import ast, importlib.util, json, pathlib, sys, traceback
+from xml.sax.saxutils import quoteattr
+root = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(root / "api")); sys.dont_write_bytecode = True
+hits = {}
+def tracer(frame, event, arg):
+    f = pathlib.Path(frame.f_code.co_filename)
+    if f.parent != root / "api":
+        return None
+    if event == "line":
+        hits.setdefault(f.name, set()).add(frame.f_lineno)
+    return tracer
+sys.settrace(tracer)
+cases, failed = [], 0
+for p in sorted((root / "api").glob("test_*.py")):
+    spec = importlib.util.spec_from_file_location(p.stem, p); m = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(m)
+    except Exception:
+        failed += 1; traceback.print_exc(); continue
+    for name, fn in vars(m).items():
+        if name.startswith("test_"):
+            try:
+                fn(); cases.append(f"<testcase name={quoteattr(fn.__doc__ or name)}/>")
+            except Exception as e:
+                failed += 1; cases.append(f"<testcase name={quoteattr(fn.__doc__ or name)}><failure/></testcase>")
+sys.settrace(None)
+(root / "reports").mkdir(exist_ok=True)
+(root / "reports/junit.xml").write_text("<testsuite>" + "".join(cases) + "</testsuite>")
+files = {}
+for p in sorted((root / "api").glob("*.py")):
+    if p.name.startswith("test_"):
+        continue
+    lines = {n.lineno for n in ast.walk(ast.parse(p.read_text())) if isinstance(n, ast.stmt)}
+    files[f"api/{p.name}"] = {"summary": {"covered_lines": len(lines & hits.get(p.name, set())), "num_statements": len(lines)}}
+(root / "reports/coverage.json").write_text(json.dumps({"files": files}))
+sys.exit(1 if failed else 0)
+'''
+CODE = '''def login(user, password):
+    if user == "ana" and password == "secret":
+        return "token"
+    return None
+
+
+def locked(attempts):
+    return attempts >= 5
+'''
+TESTS = '''from login import locked, login
+
+
+def test_ok():
+    "TC-WI02-001 valid login"
+    assert login("ana", "secret") == "token"
+
+
+def test_bad():
+    "TC-WI02-002 wrong password or user"
+    assert login("ana", "no") is None
+    assert login("bob", "secret") is None
+
+
+def test_lock():
+    "TC-WI02-003 locks at five attempts"
+    assert locked(5) is True
+    assert locked(4) is False
+'''
+
+
+class Lifecycle(plugin.Project):
+    def git(self, *args, ok=True):
+        r = subprocess.run(["git", "-c", "user.name=QA", "-c", "user.email=qa@example.org", *args], cwd=self.tmp,
+                           capture_output=True, text=True, encoding="utf-8")
+        if ok:
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return r
+
+    def commit(self, msg):
+        self.git("add", "-A")
+        self.git("commit", "-m", msg)
+
+    def tool(self, script, *args, ok=True):
+        r = subprocess.run([PY, str(self.tmp / ".wf/scripts" / script), *args], cwd=self.tmp, capture_output=True,
+                           text=True, encoding="utf-8")
+        if ok:
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return r
+
+    def write(self, rel, text):
+        p = self.tmp / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
+
+    def config(self, **sections):
+        p = self.tmp / ".wf/config.json"
+        cfg = json.loads(p.read_text(encoding="utf-8"))
+        for k, v in sections.items():
+            cfg[k].update(v)
+        p.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+
+    def setUp(self):
+        super().setUp()
+        self.d = self.tmp / "docs/specs" / FULL
+        run = f'"{PY}" run_tests.py'
+        self.config(paths={"client": "web", "server": "api", "test_globs": ["api/**/{test_*,*_test}.py"]},
+                    commands={"test_unit": run, "coverage": run})
+        self.write("run_tests.py", RUNNER)
+        self.write(".gitignore", "reports/\n.wf/state/\n*.lock\n")
+        # old, untested code: the project as a whole is far below the 80% threshold
+        self.write("api/legacy.py", "def old(x):\n" + "    x = x + 1\n" * 60 + "    return x\n")
+        self.git("init", "-b", "main")
+        self.wf("scaffold-spec", WI)
+        self.write(f"docs/specs/{FULL}/context.md", "# Context\n## Load\n- prd.md\n## Do NOT load\n- brainstorm\n")
+        self.write(f"docs/specs/{FULL}/prd.md",
+                   "# PRD\n## Acceptance criteria\n| AC ID | Given | When | Then | FR |\n|---|---|---|---|---|\n"
+                   "| AC-WI02-01 | g | w | t | FR-AUTH-001 |\n| AC-WI02-02 | g | w | t | FR-AUTH-002 |\n"
+                   "## Attribute validation\nemail\n## Threat model\nx\n## Dependency assumptions\nnone\n## Risks\nx\n")
+        self.write(f"docs/specs/{FULL}/tasks.md", "WI-02.T01 FR-AUTH-001\nWI-02.T02 FR-AUTH-002\n")
+        self.write(f"docs/specs/{FULL}/test-cases.md",
+                   "| TC ID | Title | Type | Level | Task | AC / FR | Automated in |\n|---|---|---|---|---|---|---|\n"
+                   "| TC-WI02-001 | ok | positive | unit | WI-02.T01 | AC-WI02-01 FR-AUTH-001 | |\n"
+                   "| TC-WI02-002 | bad | negative | unit | WI-02.T02 | AC-WI02-02 FR-AUTH-002 | |\n"
+                   "| TC-WI02-003 | lock | boundary | unit | WI-02.T02 | AC-WI02-02 FR-AUTH-002 | |\n"
+                   "| TC-WI02-004 | looks right | positive | manual | WI-02.T01 | AC-WI02-01 FR-AUTH-001 | |\n")
+        self.wf("set-status", WI, "Specified", "--by", "wf-wi-plan")
+        self.commit("docs: specify")
+
+    def implement(self, code=CODE, tests=TESTS):
+        self.git("switch", "-c", f"wi/{FULL}")
+        self.wf("set-status", WI, "In Progress", "--by", "wf-wi-implement")
+        self.write("api/login.py", code)
+        self.write("api/test_login.py", tests)
+        for t in ("WI-02.T01", "WI-02.T02"):
+            self.wf("task-status", t, "Done")
+        self.wf("set-status", WI, "Implemented", "--by", "wf-wi-implement")
+        self.commit("feat: login")
+
+    def collect_all(self):
+        self.tool("results.py", "collect", "--wi", WI)
+        self.write(f"docs/specs/{FULL}/evidence/login.png", "png")
+        self.tool("results.py", "record-manual", "--wi", WI, "--tc", "TC-WI02-004", "--result", "pass",
+                  "--expected", "form shows", "--actual", "form shows", "--artifact", "evidence/login.png")
+
+    def review(self):
+        self.wf("set-status", WI, "In Review", "--by", "wf-wi-review")
+        self.tool("evidence.py", "budget")
+        self.tool("evidence.py", "record-baseline", "--wi", WI)  # short ID on purpose
+        self.collect_all()
+        self.tool("evidence.py", "record-review", "--wi", WI, "--implementer", "backend-dev@s1",
+                  "--reviewer", "backend-reviewer@s2", "--verdict", "Verified")
+        self.wf("set-status", WI, "Verified", "--by", "wf-wi-review")
+        self.commit("docs: review")
+
+    def fill_pack(self, answer="checks the pair in one place"):
+        text = (plugin.KIT / "templates/human-review.tmpl.md").read_text(encoding="utf-8").replace("{{N}}", "02")
+        (self.d / "human-review.md").write_text(re.sub(r"\*A:\*", f"*A:* {answer}", text), encoding="utf-8")
+
+    def approve(self):
+        self.fill_pack()
+        self.tool("evidence.py", "record-approval", "--wi", WI, "--reviewer", "Jane Doe", "--decision", "approve")
+        self.wf("set-status", WI, "Human Approved", "--by", "wf-wi-human-review")
+        self.commit("docs: approve")
+
+    def mutate(self):
+        return self.tool("evidence.py", "mutation-run", "--wi", WI, "--command", f'"{PY}" run_tests.py')
+
+    def ready(self, **kw):
+        self.implement(**kw)
+        self.review()
+        self.approve()
+        self.mutate()
+        self.commit("docs: evidence")
+
+    def gate(self):
+        r = self.wf("gate", "dod", WI, ok=False)
+        return r.returncode, r.stdout + r.stderr
+
+    def assertGateFails(self, *expected):
+        code, out = self.gate()
+        self.assertNotEqual(code, 0, out)
+        for e in expected:
+            self.assertIn(e, out)
+
+    # ------------------------------------------------------------------ the documented path
+
+    def test_reaches_done_and_merges(self):
+        self.ready()
+        code, out = self.gate()
+        self.assertEqual(code, 0, out)
+        self.write("CHANGELOG.md", "# Changelog\n- login\n")
+        self.write("docs/04-tech-specs/sdd.md", "as built\n")
+        self.commit("docs: finalize")  # wf-wi-finalize step 6 must not invalidate the evidence
+        self.wf("set-status", WI, "Done", "--by", "wf-wi-finalize", "--note", "DoD passed")
+        self.commit("chore(wf): done")
+        self.git("switch", "main")
+        self.git("merge", "--squash", f"wi/{FULL}")
+        self.git("commit", "-m", "feat: login")
+        self.assertIn("| Must | Done |", self.plan.read_text(encoding="utf-8"))
+        self.assertNotIn("forced", self.plan.read_text(encoding="utf-8"))
+        self.assertEqual(self.tool("results.py", "validate", "--wi", WI).returncode, 0)  # still true after the squash
+
+    def test_short_and_full_id_share_one_record(self):
+        self.implement()
+        self.tool("evidence.py", "record-baseline", "--wi", WI)
+        self.tool("evidence.py", "mutation-run", "--wi", FULL, "--command", f'"{PY}" run_tests.py')
+        data = json.loads((self.tmp / ".wf/evidence/results.json").read_text(encoding="utf-8"))
+        self.assertEqual(list(data), [FULL])
+        self.assertLessEqual({"baseline", "mutation"}, set(data[FULL]))
+        r = self.tool("evidence.py", "record-baseline", "--wi", "WI-99", ok=False)
+        self.assertNotEqual(r.returncode, 0)
+
+    # ------------------------------------------------------------------ evidence that must be refused
+
+    def test_code_changed_after_approval(self):
+        self.ready()
+        self.write("api/login.py", CODE.replace(">= 5", ">= 50"))
+        self.assertGateFails("uncommitted changes", "review.json is out of date")
+        self.commit("feat: sneak")
+        self.assertGateFails("review.json is out of date", "human-review.md approval is out of date",
+                             "results.json is out of date", "mutation record is out of date")
+
+    def test_weakened_test(self):
+        self.ready()
+        self.write("api/test_login.py", TESTS.replace("assert locked(4) is False", "pass"))
+        self.commit("test: weaken")
+        self.assertGateFails("without an authorisation: api/test_login.py")
+
+    def test_low_coverage_of_changed_files(self):
+        self.ready(code=CODE + "\n\ndef reset(user):\n    a = user\n    b = a\n    c = b\n    d = c\n    return d\n")
+        self.assertGateFails("coverage of changed files")
+
+    def test_changed_file_missing_from_coverage(self):
+        self.config(paths={"client": "web"})
+        self.write("web/view.ts", "")
+        self.commit("chore: web")
+        self.implement()
+        self.write("web/view.ts", "export const on = (a: number) => a === 1;\n")
+        self.commit("feat: view")
+        self.review()
+        r = self.tool("results.py", "validate", "--wi", WI, ok=False)
+        self.assertIn("missing from the coverage report", r.stdout)
+
+    def test_overall_coverage_may_not_drop(self):
+        self.tool("results.py", "baseline")
+        cfg = json.loads((self.tmp / ".wf/config.json").read_text(encoding="utf-8"))
+        self.assertLess(cfg["quality"]["coverage_baseline"], 80)
+        self.commit("chore: baseline")
+        self.implement()
+        self.review()
+        self.tool("results.py", "validate", "--wi", WI)  # changed files are covered, the project is still below 80%
+        self.config(quality={"coverage_baseline": 95})
+        self.commit("chore: raise")
+        self.collect_all()
+        r = self.tool("results.py", "validate", "--wi", WI, ok=False)
+        self.assertIn("overall coverage fell", r.stdout)
+
+    def test_blank_comprehension_answer(self):
+        self.implement()
+        self.review()
+        self.fill_pack(answer="")
+        r = self.tool("evidence.py", "record-approval", "--wi", WI, "--reviewer", "Jane", "--decision", "approve", ok=False)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("not answered", r.stderr)
+
+    def test_missing_and_empty_baseline(self):
+        self.ready()
+        p = self.tmp / ".wf/evidence/results.json"
+        data = json.loads(p.read_text(encoding="utf-8"))
+        data[FULL]["baseline"] = {}
+        p.write_text(json.dumps(data), encoding="utf-8")
+        self.assertGateFails("baseline for WI-02-auth-login is empty")
+        del data[FULL]["baseline"]
+        p.write_text(json.dumps(data), encoding="utf-8")
+        self.assertGateFails("no test baseline")
+
+    def test_old_report_is_not_a_new_result(self):
+        self.implement()
+        self.tool("results.py", "collect", "--wi", WI)
+        self.config(commands={"test_unit": f'"{PY}" -c "pass"', "coverage": f'"{PY}" -c "pass"'})
+        self.commit("chore: broken reporter")
+        r = self.tool("results.py", "collect", "--wi", WI, ok=False)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("no JUnit report was written", r.stdout)
+
+    def test_manual_evidence_goes_stale_with_the_code(self):
+        self.implement()
+        self.review()
+        self.write("api/login.py", CODE + "\n# refactor\n")
+        self.commit("refactor: login")
+        self.tool("results.py", "collect", "--wi", WI)
+        r = self.tool("results.py", "validate", "--wi", WI, ok=False)
+        self.assertIn("TC-WI02-004 manual evidence is out of date", r.stdout)
+        self.assertNotIn("results.json is out of date", r.stdout)
+
+    # ------------------------------------------------------------------ fix loop, budget, mutation
+
+    def test_fix_loop_tamper_rules(self):
+        self.implement()
+        self.tool("evidence.py", "record-baseline", "--wi", WI)
+        self.write("api/test_regression.py", "def test_r():\n    'TC-WI02-002 regression'\n")
+        self.tool("evidence.py", "tamper-check", "--wi", WI)  # a new regression test is fine
+        self.write("api/test_login.py", TESTS + "\n# fixed\n")
+        allow = ("allow-tamper", "--wi", WI, "--path", "api\\test_login.py", "--finding", "RV-WI02-001")
+        self.assertNotEqual(self.tool("evidence.py", "tamper-check", "--wi", WI, ok=False).returncode, 0)
+        self.tool("evidence.py", "record-baseline", "--wi", WI)  # running it again must not launder the change
+        self.assertNotEqual(self.tool("evidence.py", "tamper-check", "--wi", WI, ok=False).returncode, 0)
+        self.tool("evidence.py", *allow)
+        self.tool("evidence.py", "tamper-check", "--wi", WI)
+        self.write("api/test_login.py", "# weakened later\n")
+        self.assertNotEqual(self.tool("evidence.py", "tamper-check", "--wi", WI, ok=False).returncode, 0)
+        self.write("api/test_regression.py", "# weakened, and baselined by the second record-baseline\n")
+        self.assertIn("test_regression", self.tool("evidence.py", "tamper-check", "--wi", WI, ok=False).stdout)
+
+    def test_budget_counts_only_source(self):
+        self.config(quality={"review_budget_max_lines": 20})
+        self.commit("chore: budget")
+        self.implement()
+        self.write("api/test_big.py", "x = 1\n" * 500)
+        self.write("web/package-lock.json", "{}\n" * 500)
+        self.write("docs/notes.md", "n\n" * 500)
+        self.commit("test: many")
+        r = self.tool("evidence.py", "budget")  # limit comes from config
+        self.assertIn("8 source lines (max 20)", r.stdout)
+        self.write("api/big.py", "x = 1\n" * 30)
+        self.commit("feat: big")
+        self.assertIn("OVER", self.tool("evidence.py", "budget", ok=False).stdout)
+        self.config(git={"main_branch": "nope"})
+        self.assertNotEqual(self.tool("evidence.py", "budget", ok=False).returncode, 0)
+
+    def test_mutation_only_touches_this_wi_and_respects_the_limit(self):
+        self.implement()
+        before = (self.tmp / "api/login.py").read_bytes()
+        self.write("count.py", "import pathlib,subprocess,sys\np=pathlib.Path('reports/n');p.parent.mkdir(exist_ok=True)\n"
+                               "p.write_text(str(int(p.read_text() or 0)+1 if p.exists() else 1))\n"
+                               "sys.exit(subprocess.call([sys.executable,'run_tests.py']))\n")
+        self.commit("chore: counter")
+        self.tool("evidence.py", "mutation-run", "--wi", WI, "--command", f'"{PY}" count.py', "--mutants", "3")
+        self.assertEqual((self.tmp / "reports/n").read_text(), "4")  # 3 mutants + 1 check that the tests pass
+        rec = json.loads((self.tmp / ".wf/evidence/results.json").read_text(encoding="utf-8"))[FULL]["mutation"]
+        self.assertEqual((rec["mutants"], rec["score"]), (3, 1.0))
+        self.assertEqual((self.tmp / "api/login.py").read_bytes(), before)
+
+    def test_doctor_reports_dead_test_patterns(self):
+        self.implement()
+        self.config(paths={"test_globs": ["nowhere/**/*.spec.ts"]})
+        self.assertIn("test_globs matches no file", self.wf("doctor", ok=False).stdout)
+
+
+class Units(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(plugin.KIT / "scripts"))
+        import evidence, mutation, results
+        cls.ev, cls.mu, cls.rs = evidence, mutation, results
+
+    def test_brace_patterns(self):
+        m = self.ev.matcher(["server/test/**/*.{test,spec}.ts", "client/tests/**/*.{test,spec}.{ts,tsx}"])
+        self.assertTrue(m("server/test/unit/a.spec.ts") and m("server/test/a.test.ts") and m("client/tests/x/b.spec.tsx"))
+        self.assertFalse(m("server/src/a.ts") or m("client/tests/b.spec.js"))
+
+    def test_mutants_skip_strings_types_and_jsx(self):
+        ts = ('import a from "x";\nconst s = "a === b";\nconst f = (x: Array<string>) => x;\n'
+              'type T = { a: true };\nif (a > b && c !== d) return 1; // a === b\nconst j = <p className="a">hi</p>;\n')
+        got = self.mu.mutants(ts, ".tsx")
+        self.assertEqual({i for i, _ in got}, {4})
+        self.assertIn("if (!(a > b && c !== d)) return 1; // a === b\n", [x for _, x in got])
+        self.assertFalse(any("!!=" in x or "return not" in x for _, x in got))
+
+    def test_worst_junit_result_wins(self):
+        import tempfile
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        (d / "a.xml").write_text('<t><testcase name="TC-1"><failure/></testcase></t>')
+        (d / "b.xml").write_text('<t><testcase name="TC-1"/></t>')
+        self.assertEqual(self.rs._junit_cases(["a.xml", "b.xml"], d)["TC-1"]["status"], "fail")
+
+    def test_reads_istanbul_and_lcov(self):
+        import tempfile
+        d = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, d, True)
+        for f in ("server/src/a.ts", "client/src/b.ts"):
+            (d / f).parent.mkdir(parents=True)
+            (d / f).write_text("x")
+        (d / "server/coverage").mkdir(); (d / "client/coverage").mkdir()
+        s, l = d / "server/coverage/coverage-summary.json", d / "client/coverage/lcov.info"
+        s.write_text(json.dumps({"total": {}, str(d / "server/src/a.ts"): {"lines": {"covered": 3, "total": 4}}}))
+        l.write_text("SF:src/b.ts\nDA:1,2\nDA:2,0\nend_of_record\n")
+        self.assertEqual(self.rs.read_coverage(d, [s, l]), {"server/src/a.ts": (3, 4), "client/src/b.ts": (1, 2)})
+
+
+if __name__ == "__main__":
+    unittest.main()

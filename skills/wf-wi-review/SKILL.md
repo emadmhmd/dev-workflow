@@ -10,7 +10,7 @@ metadata:
 
 **Entry status:** `Implemented` (or `In Review` to resume). After fixes use `wf-wi-rejudge`, not this.
 Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/delegation.md`, `.wf/rules/severity.md`,
-`.wf/rules/findings.md`. Roles (all **fresh context, read-only on source**): `backend-reviewer`,
+`.wf/rules/findings.md`, `.wf/rules/evidence.md`. Roles (all **fresh context, read-only on source**): `backend-reviewer`,
 `frontend-reviewer`, `ui-judge`, `tester`, `pen-tester`.
 
 Separation of duties (P6): if this session implemented the WI and your platform has no sub-agents,
@@ -21,22 +21,23 @@ stop and tell the user to run this command in a **new session** (or produce the 
 1. **Preamble**; `wf.py set-status <WI> "In Review" --by wf-wi-review`.
    Ensure `docs/specs/<WI>/findings.md` exists (`wf.py add-round` / `add-finding` create it from the
    template). Compute the diff: `git diff <main>...wi/<WI>` (+ untracked files).
-   **Review budget** (evidence.py): `python .wf/scripts/evidence.py budget` — if the diff exceeds
-   `quality.review_budget_max_lines` (default 400), STOP: split the WI instead of reviewing a giant diff.
-   **Test baseline** (evidence.py): `python .wf/scripts/evidence.py record-baseline --wi <WI>` —
-   freeze sha256 of every test file NOW; the DoD gate will fail if tests silently change later.
+   **Review budget**: `python .wf/scripts/evidence.py budget` — if the source lines exceed
+   `quality.review_budget_max_lines`, STOP: split the WI instead of reviewing a giant diff.
+   **Test baseline**: `python .wf/scripts/evidence.py record-baseline --wi <WI>` — freezes every test
+   file NOW; the DoD gate fails if one changes later without an authorisation. If the WI was
+   re-specified and implemented again since an earlier review, add `--reset --why "<reason>"`.
 2. **Run the dimensions** — in parallel where write sets allow (all reviewers only append findings
    through `wf.py add-finding`, which is lock-safe). Every finding uses `"source": "Review"`.
 
 | # | Dimension | Who | What |
 |---|---|---|---|
-| R1 | Automated quality | orchestrator | `wf.py check`, `commands.static_analysis`, `commands.dependency_audit`, `commands.coverage` vs `quality.coverage_threshold`. Each failure = finding (build/test failure → Blocker). |
+| R1 | Automated quality | orchestrator | `wf.py check`, `commands.static_analysis`, `commands.dependency_audit`, then `python .wf/scripts/results.py collect --wi <WI>` (runs all suites + coverage and records them) and `results.py validate --wi <WI>`. Each failure = finding (build/test failure → Blocker). |
 | R2 | Spec conformance | BE + FE reviewer | Every AC met; API matches contract; traceability (`wf.py trace <WI> --code`); scope creep. |
 | R3 | Code quality | BE + FE reviewer | Conventions (+ Lessons), SAD boundaries, naming, duplication, error handling, logging, test quality, smell baseline. |
 | R4 | UI/UX | ui-judge | Design-direction fidelity, hierarchy, spacing, typography, states, responsiveness, copy; trivial polish allowed (logged). |
 | R5 | Non-functional | ui-judge + tester | a11y (axe, keyboard, contrast), SEO basics, perf budgets (Lighthouse/bundle, query counts). |
 | R6 | Manual-style testing | tester | Execute **all** TCs via Playwright MCP (browser) and API/CLI calls; record pass/fail + evidence in `test-cases.md` (*Last result*). |
-| R7 | Automation regression | tester | Full `e2e/` suite (all WIs' happy paths). |
+| R7 | Automation regression | tester | Full `e2e/` suite (all WIs' happy paths) — already run by `collect` in R1; analyse its result. |
 | R8 | Light security | pen-tester | Threat-model mitigations, authz on every new endpoint, validation, secrets, headers, OWASP quick pass on the changed surface. |
 
    No UI in this WI → R4/R5 recorded as "N/A — no UI surface". Brief each role per `delegation.md`

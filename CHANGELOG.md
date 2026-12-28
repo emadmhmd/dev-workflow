@@ -1,6 +1,26 @@
 # Changelog
 
 ## Unreleased
+### A Work Item can reach `Done` without `--force`
+- Evidence is tied to the reviewed code instead of one commit: committing records and docs, or
+  squash-merging, no longer invalidates it; any change to code, tests or config does. `wf-wi-finalize`
+  now sets `Done` on the branch, before the merge (7.24).
+- New commands write the records: `evidence.py record-review`, `evidence.py record-approval`,
+  `results.py collect`, `results.py record-manual` (7.29).
+- `evidence.py` accepts short and full WI IDs and rejects unknown ones (7.25).
+- `test_globs` support braces; a missing or empty baseline fails the gate; `doctor` reports patterns
+  that match nothing (7.26).
+- Comprehension answers are checked wherever they stand in the pack, and each must be filled (7.27).
+- `results.py` reads the config and reports from the project root, so the coverage threshold is really
+  enforced (7.32). It applies to changed files; overall coverage may not fall below
+  `quality.coverage_baseline` (7.33).
+- New tests are no longer reported as tampering; `allow-tamper` covers one version of a file (7.34).
+- The review budget counts source lines only and reads its limit from the config (7.35).
+- Mutation testing changes only lines the WI wrote, produces code that parses, and stays within the
+  requested number (7.28).
+- `tests/test_lifecycle.py` runs a Work Item from baseline to a merged `Done` (7.30).
+
+### Earlier
 - Fixed: `evidence.py` and `wf.py gate dod` restored to include the engineering-evidence layer
   (mutation score, test tamper-check, review budget, debug journal, comprehension questions)
   that PR #3 added — a conflicting merge (`8ffc58c1`, reconciling it against PR #1's independently

@@ -49,8 +49,8 @@ class EvidenceGates(plugin.Project):
             implementer="dev", reviewer="qa", verdict="Verified", revision=self.sha)), encoding="utf-8")
         (d / "results.json").write_text(json.dumps(dict(
             revision=self.sha, coverage={"overall": 84.2}, manual_evidence={
-                "TC-WI02-001": dict(expected="x", actual="x", timestamp="2026-01-01T10:00:00", artifact="evidence/1.png"),
-                "TC-WI02-002": dict(expected="y", actual="y", timestamp="2026-01-01T10:05:00", artifact="evidence/2.png"),
+                "TC-WI02-001": dict(result="pass", expected="x", actual="x", timestamp="2026-01-01T10:00:00", artifact="evidence/1.png"),
+                "TC-WI02-002": dict(result="pass", expected="y", actual="y", timestamp="2026-01-01T10:05:00", artifact="evidence/2.png"),
             })), encoding="utf-8")
         return d
 
@@ -127,21 +127,25 @@ class EvidenceGates(plugin.Project):
         (d / "review.json").write_text(json.dumps(dict(
             implementer="dev", reviewer="qa", verdict="Verified", revision=sha2)), encoding="utf-8")
         (d / "human-review.md").write_text(
-            f"## 8. Verdict\n- **Decision:** Approve\n- **Reviewer:** Jane\n- **Date:** 2026-01-01\n"
+            f"## 8. Comprehension\n- **Q-WI02-1:** why?\n  - *A:* one mechanism\n"
+            f"## 9. Verdict\n- **Decision:** Approve\n- **Reviewer:** Jane\n- **Date:** 2026-01-01\n"
             f"- **Revision:** {sha2}\n", encoding="utf-8")
         (d / "evidence").mkdir(exist_ok=True)
         (d / "evidence" / "1.png").write_bytes(b"\x89PNG fake")
         (d / "evidence" / "2.png").write_bytes(b"\x89PNG fake")
         (d / "results.json").write_text(json.dumps(dict(
             revision=sha2, coverage={"overall": 84.2}, manual_evidence={
-                "TC-WI02-001": dict(expected="x", actual="x", timestamp="2026-01-01T10:00:00", artifact="evidence/1.png"),
-                "TC-WI02-002": dict(expected="y", actual="y", timestamp="2026-01-01T10:05:00", artifact="evidence/2.png"),
+                "TC-WI02-001": dict(result="pass", expected="x", actual="x", timestamp="2026-01-01T10:00:00", artifact="evidence/1.png"),
+                "TC-WI02-002": dict(result="pass", expected="y", actual="y", timestamp="2026-01-01T10:05:00", artifact="evidence/2.png"),
             })), encoding="utf-8")
-        # engineering-evidence layer: a passing mutation record (as 'evidence.py mutation-run' would leave),
+        base = {"server/login.test.py": "0123456789abcdef"}
+        ok = {"server/login.test.py": "deleted"}
+        # engineering-evidence layer: a baseline and a passing mutation record (as 'evidence.py mutation-run' would leave),
         # so the DoD gate's mutation_threshold check (config.tmpl.json default: 70) is satisfied too
         (self.tmp / ".wf" / "evidence").mkdir(parents=True, exist_ok=True)
         (self.tmp / ".wf" / "evidence" / "results.json").write_text(json.dumps({
-            "WI-02-auth-login": {"mutation": {"score": 0.9, "killed": 9, "survived": 1}}
+            "WI-02-auth-login": {"baseline": base, "tamper_ok": ok, "mutation": {
+                "score": 0.9, "killed": 9, "survived": 1, "mutants": 10, "revision": sha2}}
         }), encoding="utf-8")
         r = self.wf("set-status", "WI-02", "Done", "--by", "wf-wi-finalize", ok=False)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

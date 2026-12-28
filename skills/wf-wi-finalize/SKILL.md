@@ -10,7 +10,7 @@ metadata:
 
 **Entry status:** `Human Approved`.
 Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/docs-policy.md`, `.wf/rules/findings.md`,
-`.wf/checklists/dod.md`. Role: `doc-writer` (docs).
+`.wf/checklists/dod.md`, `.wf/rules/evidence.md`. Role: `doc-writer` (docs).
 
 ## Procedure
 1. **Preamble** (branch `wi/<WI>`).
@@ -19,12 +19,12 @@ Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/docs-policy.md`, `.wf/rule
    `| <finding ID> | <WI> | <module> | <severity> | <title> |` (header
    `| Item | From WI | Module | Severity | Title |`), then
    `wf.py update-finding <ID> --status Backlog --by wf-wi-finalize --note "moved to plan backlog"`.
-3. **DoD gate** — `python .wf/scripts/wf.py gate dod <WI> --run` (tasks, findings, human approval,
-   TC → test mapping, lint/types/tests/build, **+ evidence checks: test tamper, review budget,
-   mutation score**) + coverage (`commands.coverage` ≥
-   `quality.coverage_threshold`) + E2E suite green + the judgement items in `dod.md`.
-   Before it: run `python .wf/scripts/evidence.py mutation-run --wi <WI> --command "<unit test cmd>"`
-   (only if `quality.mutation_threshold` is set) — tests must FAIL on deliberately broken code.
+3. **DoD gate** — first `python .wf/scripts/evidence.py mutation-run --wi <WI> --command "<unit test cmd>"`
+   (only if `quality.mutation_threshold` is set; use the fastest command that covers this WI) — tests must
+   FAIL on deliberately broken code. Then `python .wf/scripts/wf.py gate dod <WI> --run` (tasks, findings,
+   review and human approval, executed tests and coverage, TC → test mapping, test tamper, review budget,
+   mutation score, lint/types/tests/build) + the judgement items in `dod.md`. If it says `results.json`
+   is missing or out of date, run `python .wf/scripts/results.py collect --wi <WI>` and repeat.
    Any failure → stop, report, status unchanged (suggest `wf-wi-fix` or the specific action).
 4. **Docs to as-built** (doc-writer): SDD (ERD, flows) and the API contract match the code;
    code-register rows for new/changed modules; `automation-test-cases.md` statuses → Passing;
@@ -39,13 +39,17 @@ Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/docs-policy.md`, `.wf/rule
    human has made the same call ≥ `quality.human_pattern_threshold` times (default 3), PROPOSE
    to a convention lesson (wording: "the human consistently chooses X for Y —
    confirm to promote"). The kit accumulates the engineer's judgment; it never auto-writes it.
-6. **Commit on the branch** — `docs(<module>): finalize <WI> [<WI>]`.
+6. **Commit and set Done on the branch** — commit `docs(<module>): finalize <WI> [<WI>]`, then
+   `wf.py set-status <WI> Done --by wf-wi-finalize --note "DoD passed @<short sha>"` (runs the gate again)
+   → `wf.py sync <WI>` → commit `chore(wf): <WI> done [<WI>]`. This comes before the merge because the
+   evidence belongs to this branch's code; main shows `Done` only once the merge lands. Never use `--force`
+   here: a refusal means a record is missing or out of date.
 7. **Direct merge (D6)** into `git.main_branch`:
    `git switch <main>` → `git merge --squash wi/<WI>` (or `--no-ff` if `git.squash` is false) →
    commit `feat(<module>): <WI title> [<WI>]` → `git branch -D wi/<WI>` (squash) or `-d`.
    Merge conflict → stop and ask the user; do not resolve blindly. Push only if `git.push` is true or
    the user asks.
-8. `wf.py set-status <WI> Done --by wf-wi-finalize --note "DoD passed; merged <sha>"` → `wf.py sync <WI>`
-   → commit `chore(wf): <WI> done [<WI>]` on main.
+8. **Check main** — `python .wf/scripts/wf.py check`. If it fails, main had moved: don't push; tell the
+   user and offer to undo the merge commit.
 9. **Close-Out**. Suggest the next WI (`wf.py status`), or `wf-project-review` when the milestone's
    WIs are all Done.

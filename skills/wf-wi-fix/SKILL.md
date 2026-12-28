@@ -29,9 +29,10 @@ Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/findings.md`, `.wf/rules/s
       proved it>" --result "<outcome>"` — every fix is hypothesis → test → result.
    e. **Disputed** (finding wrong or not worth it) → `wf.py update-finding <ID> --status "Won't Fix?"
       --by Fix-N --note "<justification>"` — the human decides at human review.
-   f. **Test changes are authorized, never silent**: if a fix legitimately requires changing a test,
-      `python .wf/scripts/evidence.py allow-tamper --wi <WI> --path <test file> --finding <ID>
-      --note "<why the test itself had to change>"` — otherwise the DoD tamper-check fails.
+   f. **New tests are always allowed. Changing an existing one is authorized, never silent**: after the
+      change, run `python .wf/scripts/evidence.py allow-tamper --wi <WI> --path <test file> --finding <ID>
+      --note "<why the test itself had to change>"`. It covers that version of the file only; run it
+      again after another change, or the DoD gate fails.
 4. **Self-check** — `python .wf/scripts/wf.py check`, E2E suite, `wf.py trace <WI> --code`. All green.
    Never weaken or delete a test to get there.
 5. `wf.py set-status <WI> Fixed --by wf-wi-fix --note "Fix-N: <n> fixed, <n> disputed"`.

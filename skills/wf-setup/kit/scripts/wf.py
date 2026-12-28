@@ -43,6 +43,11 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # no __pycache__ inside the project's .wf/
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import evidence as _ev  # noqa: E402
+import results as _results  # noqa: E402
+
 try:  # Windows consoles: make sure arrows/em dashes print
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
     sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
@@ -677,14 +682,7 @@ def _tc_table(text: str):
 
 
 def _test_files():
-    globs = CFG.get("paths", {}).get("test_globs") or ["**/*.test.*", "**/*.spec.*", "**/test_*.py", "**/tests/**/*.*"]
-    skip = {"node_modules", ".git", "dist", "build", ".venv", "venv", "__pycache__", ".wf", "docs", ".next", "coverage"}
-    files = set()
-    for g in globs:
-        for p in ROOT.glob(g):
-            if p.is_file() and not (set(p.relative_to(ROOT).parts) & skip):
-                files.add(p)
-    return sorted(files)
+    return [ROOT / f for f in _ev.test_files(ROOT, _ev.test_globs(CFG))]
 
 
 def trace(wi_ref: str, code=False, quiet=False):
@@ -733,9 +731,9 @@ def trace(wi_ref: str, code=False, quiet=False):
             if not tc:
                 continue
             if "manual" in lvl:
-                notes.append(f"{tc} is manual — needs recorded evidence (Last result) in test-cases.md")
+                notes.append(f"{tc} is manual — needs recorded evidence (results.py record-manual)")
                 continue
-            hits = [p for p, t in blob.items() if tc in t]
+            hits = [p for p, t in blob.items() if re.search(re.escape(tc) + r"(?!\d)", t)]
             if not hits:
                 gaps.append(f"{tc} ({lvl or 'level?'}) not referenced by any test file")
     if not quiet:
@@ -828,40 +826,19 @@ def cmd_gate(a):
         for f in fnd:
             if f.get("status") in OPEN_FINDING | PENDING_HUMAN:
                 problems.append(f"finding {f.get('id')} ({f.get('severity')}) is {f.get('status')}")
-        hr = read(d / "human-review.md")
-        if not re.search(r"\*\*Decision:\*\*\s*Approve\b", hr):
-            problems.append("human-review.md has no recorded 'Decision: Approve'")
-        if not re.search(r"\*\*Decision:\*\*\s*Approve\b[\s\S]*Q-WI\d+-", hr) and "comprehension" in hr.lower():
-            problems.append("human-review.md comprehension questions present but Decision came before answers — record answers before approving")
         gaps, _ = trace(wi.id, code=True, quiet=True)
         problems += [f"trace: {g}" for g in gaps]
-        # P0 gaps: review evidence, revision-bound approval, executed test results
-        import evidence as _ev
-        rev = _ev.revision_of(ROOT)
-        if rev:
-            problems += _ev.review_errors(ROOT, d, rev)
-            if not _ev.approved(read(d / "human-review.md"), rev):
-                problems.append("human-review.md has no explicit, revision-bound 'Decision: Approve'")
-            r = subprocess.run([sys.executable, str(Path(__file__).parent / "results.py"), "validate",
-                                str(d), "--revision", rev],
-                               capture_output=True, text=True)
-            if r.returncode != 0:
-                problems.append("test results evidence rejected: " + "; ".join(
-                    l for l in r.stdout.splitlines() if l.startswith("FAIL")))
-            # engineering-evidence layer: test tamper, review budget, mutation score
-            globs = CFG.get("paths", {}).get("test_globs") or ["**/*.test.*", "**/*.spec.*", "**/test_*.py", "**/tests/**/*.*"]
-            tamper = _ev.tamper_check(ROOT, wi.id, globs)
-            if tamper:
-                problems.append("test tamper-check failed: " + "; ".join(tamper))
-            maxl = CFG.get("quality", {}).get("review_budget_max_lines", 400)
-            problems += _ev.check_budget(ROOT, wi.id, CFG.get("git", {}).get("main_branch", "main"), maxl)
-            thr = CFG.get("quality", {}).get("mutation_threshold")
-            if thr is not None:
-                mut = _ev.load_results(ROOT).get(wi.id, {}).get("mutation")
-                if mut is None:
-                    problems.append(f"no mutation record for {wi.id} — run 'evidence.py mutation-run' before DoD")
-                elif (mut.get("score") or 0) * 100 < thr:
-                    problems.append(f"mutation score {mut.get('score')} < threshold {thr} — tests do not catch broken code")
+        # Evidence must belong to the code that is here now (.wf/rules/evidence.md)
+        if _ev.revision_of(ROOT):
+            dirty = _ev.code_changes(ROOT, "HEAD", CFG)
+            if dirty:
+                problems.append(f"working tree has uncommitted changes ({', '.join(dirty[:5])}) — "
+                                "approval is bound to committed code")
+            problems += _ev.review_errors(ROOT, d, CFG)
+            problems += _ev.approval_problems(ROOT, read(d / "human-review.md"), CFG)
+            problems += [f"test results: {p}" for p in _results.validate(d, CFG, ROOT)]
+            layer = _ev.layer_problems(ROOT, wi.id, CFG)
+            problems += [msg for _, msg in layer]
         else:
             print("NOTE not a git repo — revision-bound evidence checks skipped")
         if a.run and not run_checks(None, quiet=True):
@@ -1414,6 +1391,14 @@ def cmd_doctor(a):
               paths.get("nfrd", "docs/04-tech-specs/nfrd.md")):
         if not (ROOT / p).exists():
             issues.append(f"missing {p}")
+    globs = _ev.test_globs(CFG)
+    files = _ev.project_files(ROOT, _ev.SKIP_DIRS | {"docs"})
+    dead = [g for g in globs if not any(map(_ev.matcher([g]), files))]
+    if len(dead) == len(globs) and any(map(_ev.matcher(_ev.DEFAULT_TEST_GLOBS[:3]), files)):
+        issues.append("paths.test_globs matches no file although the project has tests — fix the patterns")
+    else:
+        for g in dead:
+            print(f"NOTE paths.test_globs pattern matches no file yet: {g}")
     if PLAN.exists():
         errs, _ = validate_plan(Plan(), quiet=True)
         issues += [f"plan: {e}" for e in errs]

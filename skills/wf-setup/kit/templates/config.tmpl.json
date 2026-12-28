@@ -14,7 +14,11 @@
     "sad": "docs/04-tech-specs/sad.md",
     "nfrd": "docs/04-tech-specs/nfrd.md",
     "placeholder_ignore": ["**/*.tsx", "**/*.jsx", "docs/specs/**"],
-    "test_globs": ["client/**/*.test.*", "client/**/*.spec.*", "server/**/*.test.*", "server/**/*.spec.*", "server/**/test_*.py", "e2e/**/*.spec.*", "**/tests/**/*.*"]
+    "test_globs": ["client/**/*.test.*", "client/**/*.spec.*", "server/**/*.test.*", "server/**/*.spec.*", "server/**/test_*.py", "e2e/**/*.spec.*", "**/tests/**/*.*"],
+    "junit_reports": [],
+    "coverage_reports": [],
+    "coverage_ignore": [],
+    "budget_ignore": []
   },
   "commands": {
     "install": "",
@@ -32,7 +36,7 @@
     "static_analysis": "",
     "dependency_audit": ""
   },
-  "quality": { "coverage_threshold": 80, "max_review_rounds": 3, "mutation_threshold": 70, "review_budget_max_lines": 400, "human_pattern_threshold": 3 },
+  "quality": { "coverage_threshold": 80, "coverage_scope": "changed", "coverage_baseline": null, "max_review_rounds": 3, "mutation_threshold": 70, "review_budget_max_lines": 400, "human_pattern_threshold": 3 },
   "git": { "main_branch": "main", "branch_prefix": "wi/", "merge": "direct", "squash": true, "push": false },
   "hooks": { "format_on_edit": true, "warn_fixed_docs": true, "check_on_stop": true }
 }

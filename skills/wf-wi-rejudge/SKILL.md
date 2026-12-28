@@ -10,7 +10,7 @@ metadata:
 
 **Entry status:** `Fixed`.
 Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/findings.md`, `.wf/rules/severity.md`,
-`.wf/rules/delegation.md`. Roles: the reviewers relevant to the fixed findings
+`.wf/rules/delegation.md`, `.wf/rules/evidence.md`. Roles: the reviewers relevant to the fixed findings
 (`backend-reviewer`, `frontend-reviewer`, `ui-judge`, `pen-tester`, `tester`) — **fresh context,
 never the fixer**. No new report file: everything goes into `docs/specs/<WI>/findings.md`.
 
@@ -24,8 +24,10 @@ never the fixer**. No new report file: everything goes into `docs/specs/<WI>/fin
    - Partially / Not Resolved → `--status Open --by Rejudge-N --note "Partially|Not Resolved: <why>"`
    - `Won't Fix?` → leave the status (human decides); add your opinion with
      `--status "Won't Fix?" --by Rejudge-N --note "<agree/disagree + why>"`.
-4. **Regression check** — review the fix diff only; run `wf.py check`, the full unit + integration + E2E
-   suites, re-run R1 automated checks; re-run R4/R5 only if fixes touched UI and R8 only if they
+4. **Regression check** — review the fix diff only; run `wf.py check`, then
+   `python .wf/scripts/results.py collect --wi <WI>` (all suites + coverage; the old record is out of date
+   because code changed) and `evidence.py record-baseline --wi <WI>` (adds the new regression tests);
+   re-run R1 automated checks; re-run R4/R5 only if fixes touched UI and R8 only if they
    touched security surfaces. New issues → `wf.py add-finding` with `"source": "Rejudge-N"`.
 5. **Verdict** (open = `Open` or `Fixed`):
    - no open Blocker/Major → `Verified`;

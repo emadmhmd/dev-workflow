@@ -59,19 +59,21 @@ class EvidenceLayer(unittest.TestCase):
         self.assertEqual(r.returncode, 0)  # pre-evidence project: no failure
 
     def test_mutation_run_catches_real_tests(self):
-        # tests that actually assert -> mutations should mostly be caught
-        r = ev(self.tmp, "mutation-run", "--wi", "WI-02", "--command", f'"{PY}" -m pytest server/ -q')
-        # pytest may not be installed in this env; fall back to plain run
-        if "No module named" in r.stderr:
-            cmd = f'"{PY}" server/calculator.test.py'
-            r = ev(self.tmp, "mutation-run", "--wi", "WI-02", "--command", cmd, "--mutants", "4")
+        cmd = f'"{PY}" server/calculator.test.py'
+        r = ev(self.tmp, "mutation-run", "--wi", "WI-02", "--command", cmd)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("mutation score", r.stdout)
+        self.assertIn("mutation score 1.0", r.stdout)
         # weak tests: remove the assertions -> survivors everywhere, low score
         (self.tmp / "server/calculator.test.py").write_text("from calculator import add\nprint('ok')\n", encoding="utf-8")
         ev(self.tmp, "record-baseline", "--wi", "WI-03")
         r = ev(self.tmp, "mutation-run", "--wi", "WI-03", "--command", f'"{PY}" server/calculator.test.py')
-        self.assertIn("score 0.0", r.stdout) or self.assertIn("score 0", r.stdout)
+        self.assertIn("score 0.0", r.stdout)
+
+    def test_mutation_run_needs_passing_tests(self):
+        # a command that always fails would "catch" everything
+        r = ev(self.tmp, "mutation-run", "--wi", "WI-02", "--command", f'"{PY}" -c "raise SystemExit(5)"')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("fails on unchanged code", r.stderr)
 
     def test_review_budget(self):
         subprocess.run(["git", "init", "-q"], cwd=self.tmp)
@@ -101,11 +103,13 @@ class EvidenceLayer(unittest.TestCase):
     def test_comprehension_questions(self):
         sys.path.insert(0, str(KIT / "scripts"))
         import evidence
-        qs = evidence.questions_for("02", "built login", [{"choice": "JWT", "why": "stateless", "rejected": "sessions"}], "JWT tokens signed on login")
-        self.assertTrue(any(q["id"] == "Q-WI02-1" for q in qs))
+        qs = [{"id": f"Q-WI02-{x}"} for x in ("1", "2", "3", "D1")]
         hr_with = "## 8. Comprehension\n- **Q-WI02-1:** x\n  - *A: because JWT*\n- **Q-WI02-2:** y\n  - *A: sessions rejected*\n- **Q-WI02-3:** z\n  - *A: token expiry*\n- **Q-WI02-D1:** w\n  - *A: stateless*\n"
         self.assertEqual(evidence.check_comprehension(hr_with, qs), [])
         self.assertNotEqual(evidence.check_comprehension("## 8. Comprehension\n(ignored)\n", qs), [])
+        blank = hr_with.replace("*A: sessions rejected*", "*A:*")
+        self.assertEqual(len(evidence.check_comprehension(blank)), 1)
+        self.assertNotEqual(evidence.check_comprehension("no questions at all"), [])
 
     def test_check_dod_aggregates(self):
         subprocess.run(["git", "init", "-q"], cwd=self.tmp)
@@ -119,8 +123,9 @@ class EvidenceLayer(unittest.TestCase):
         # add a mutation record above threshold
         sys.path.insert(0, str(KIT / "scripts"))
         import evidence as ev2
+        ev(self.tmp, "record-baseline", "--wi", "WI-02")
         data = ev2.load_results(self.tmp)
-        data.setdefault("WI-02", {})["mutation"] = {"score": 0.9, "killed": 9, "survived": 1}
+        data["WI-02"]["mutation"] = {"score": 0.9, "killed": 9, "survived": 1, "mutants": 10, "revision": ev2.revision_of(self.tmp)}
         ev2.save_results(self.tmp, data)
         r = ev(self.tmp, "check-dod", "--wi", "WI-02", "--max-lines", "3")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

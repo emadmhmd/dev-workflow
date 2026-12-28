@@ -41,7 +41,10 @@
   - *A:*
 
 ## 9. Verdict
-- **Decision:** Approve | Request changes
-- **Reviewer:** {{name}} · **Date:** {{date}}
+<!-- filled by `evidence.py record-approval`; don't type the revision by hand -->
+- **Decision:** Pending
+- **Reviewer:** {{name}}
+- **Date:** {{date}}
+- **Revision:** {{filled by record-approval}}
 - **Notes:**
 - **New findings raised:** {{RV IDs}}
