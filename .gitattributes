@@ -1,0 +1,3 @@
+# Text is stored and checked out with LF everywhere, so a Windows clone does not
+# show every file as modified and the sh hooks keep working.
+* text=auto eol=lf
