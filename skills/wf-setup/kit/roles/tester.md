@@ -18,6 +18,9 @@ writes: docs/specs/<WI>/test-cases.md, docs/03-product/automation-test-cases.md,
 ## Writing tests (wf-wi-implement — Red)
 - Use the project's existing frameworks and folder layout (see runbook + conventions).
 - Put the TC ID in the test name or a comment (`[TC-WI03-004]`) so traceability can be checked.
+- Assert exact values, not just the absence of an error: `expect(total).toBe(107.5)`, not
+  `expect(total).toBeDefined()`. The mutation check changes comparisons, booleans and conditions in the new
+  code; each change must make a test fail.
 - Run the new tests and confirm each fails **for the right reason** (missing behaviour, not a
   syntax/import error). Report the failing output.
 

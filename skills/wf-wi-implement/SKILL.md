@@ -21,7 +21,9 @@ Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/delegation.md`,
 3. **DoR re-check** — `python .wf/scripts/wf.py gate dor <WI>` still passes (the spec may have been
    edited since). Then `wf.py set-status <WI> "In Progress" --by wf-wi-implement`.
 4. **Red** — tester writes unit/integration tests for every TC with level unit/integration, TC ID in
-   each test name/comment, and confirms each fails **for the right reason**. Commit
+   each test name/comment, and confirms each fails **for the right reason**. Assert the exact *Expected*
+   value from the test case, on both sides of every limit; a test that only checks "no error" fails the
+   **mutation score** (`quality.mutation_threshold`) at finalize. Commit
    `test(<module>): failing tests for <WI> [<WI>]`.
 5. **Green** — per task in `tasks.md` order: delegate to `backend-dev` then `frontend-dev` (parallel
    only when the API contract is fixed and write sets are disjoint). Each developer: follows
@@ -35,5 +37,8 @@ Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/delegation.md`,
    the E2E suite (`commands.test_e2e`) and `wf.py trace <WI> --code`. All must be green; fix and
    re-run (never by weakening tests). If something cannot be made green, set `Blocked` with the reason.
 9. `wf.py set-status <WI> Implemented --by wf-wi-implement --note "<checks summary>"`.
-10. **Close-Out** (update code-register with new modules/components). Next: `wf-wi-review <WI>` —
+10. **Last chance for test changes** — `wf-wi-review` starts by freezing every test file (the **test
+    baseline**). From then on, changing an existing test needs a finding and `evidence.py allow-tamper`. Read the
+    WI's tests once more and make any intended change now.
+11. **Close-Out** (update code-register with new modules/components). Next: `wf-wi-review <WI>` —
     ideally in a **new session** so the review context is fresh.

@@ -49,6 +49,10 @@ Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/conventions-for-agents.md`
 7. **Test cases** — tester fills `test-cases.md`: positive, negative, edge, boundary, security
    (authz per role, IDOR, injection, rate limit), a11y, UI states; each with ID `TC-WInn-nnn`, linked
    AC/FR/task, level (unit / integration / e2e / manual), preconditions, steps, data, expected.
+   *Expected* is a specific value or behaviour a test can pin down ("returns 401 with code
+   `ACCOUNT_LOCKED`", "total is 107.50"), never just "no error" or "status 200": the mutation check at
+   finalize breaks the code on purpose and fails the WI if no test notices. For each limit or comparison
+   in the rules, add a case on both sides of it (4 attempts and 5).
    Happy paths → `docs/03-product/automation-test-cases.md` as `E2E-nnn` (`wf.py next-id e2e`).
 8. **Analyze (consistency)** — `python .wf/scripts/wf.py trace <WI>` must report 0 gaps: every FR →
    task → AC → TC; no task without FR; no conflict with SAD/NFRD/conventions (else ADR).
