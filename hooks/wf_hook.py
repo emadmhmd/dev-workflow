@@ -96,7 +96,12 @@ def main():
             c = cmds.get(key, "")
             if not c:
                 continue
-            c = c.replace("{file}", f'"{rel}"')
+            # A command without a {file} placeholder still gets the file appended,
+            # so "npm run lint:file --" works the same as "npm run lint:file -- {file}".
+            if "{file}" in c:
+                c = c.replace("{file}", f'"{rel}"')
+            else:
+                c = f'{c} "{rel}"'
             r = subprocess.run(c, shell=True, cwd=root, capture_output=True, text=True)
             if r.returncode != 0 and key == "lint_file":
                 out = ((r.stdout or "") + (r.stderr or ""))[-2500:]
