@@ -79,7 +79,8 @@ docs/reviews/        (empty, .gitkeep)
 ```
 If the boilerplate keeps fixed docs elsewhere, move nothing — record their real paths in
 `doc-register.md` instead. Mark kit starters as `Draft` in the register.
-Then run `python .wf/scripts/wf.py placeholders --update-register`: a doc that still has unresolved
+In every file you create here, replace `{{PROJECT_NAME}}`, `{{PROJECT_CODE}}` and `{{DATE}}`; leave the other
+placeholders of the planning docs for `wf-project-plan`. Then run `python .wf/scripts/wf.py placeholders --update-register`: a doc that still has unresolved
 placeholders, including the boilerplate's own SAD/NFRD, becomes `Draft`. It turns `Active` only when the
 user says its values are agreed.
 If `sad.md`/`nfrd.md`/`runbook.md` are starters, fill what you can detect (stack, versions,

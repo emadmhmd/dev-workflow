@@ -1551,7 +1551,8 @@ def cmd_upgrade_config(a):
         print(f"test_globs: {json.dumps(CFG['paths']['test_globs'])}")
         dead = [g for g in dead if g in CFG["paths"]["test_globs"]]
     for g in dead:
-        print(f"WARNING test_globs pattern matches no file: {g} — add --fix-test-globs to replace it")
+        print(f"WARNING test_globs pattern matches no file: {g} — add --fix-test-globs to replace it"
+              if len(dead) == len(globs) else f"NOTE test_globs pattern matches no file yet: {g}")
     _ev._write_json(p, CFG)
     if PLAN.exists():
         busy = [w.id for w in Plan().items if w.status in ("In Review", "Changes Requested", "Fixed", "Verified", "Human Approved")]
