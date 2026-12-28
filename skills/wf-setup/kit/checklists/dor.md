@@ -9,7 +9,8 @@ Judgement part: tick each item only after checking it. Record the result in the 
 - [ ] Attribute validation table complete for every input/field (type, required, rules, message)
 - [ ] API contract defined (endpoints, request/response, errors, auth) — or N/A with reason
 - [ ] Data changes defined (entities, migrations) — or N/A with reason
-- [ ] UI states defined (empty, loading, error, success, permission-denied) if UI
+- [ ] UI states defined (empty, loading, error, success, permission-denied), each with its real wording in the
+      PRD's Copy table, in the tone of design-direction.md — if UI
 - [ ] Test cases cover positive, negative, edge, boundary, security, a11y; every AC and task has ≥ 1 TC
 - [ ] NFR section + light threat model filled
 - [ ] Risks + mitigations listed

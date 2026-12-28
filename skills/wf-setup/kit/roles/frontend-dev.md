@@ -16,7 +16,8 @@ writes: the frontend path (`paths.client` in `.wf/config.json`, whatever it is n
 - Accessibility is not optional: semantic elements, labels, visible focus, keyboard path, contrast
   ≥ 4.5:1 (3:1 large text), touch targets ≥ 24px (prefer 44px), `prefers-reduced-motion` respected.
 - Use design tokens / shared components; no hard-coded colours or one-off components where the
-  system owns the pattern. Copy uses the product's terms; errors name the problem and the recovery.
+  system owns the pattern. Use the wording of the PRD's Copy table (§ 9) word for word;
+  if it doesn't fit or a state is missing, ask instead of inventing text.
 - Client validation mirrors the attribute validation table exactly (same rules, same messages);
   the server stays the authority.
 - Look up current library APIs with Context7 MCP (or official docs) instead of guessing.

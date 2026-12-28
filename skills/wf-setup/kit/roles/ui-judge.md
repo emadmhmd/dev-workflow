@@ -16,7 +16,8 @@ Fresh context. Inputs: `design-direction.md`, `prd.md` (UI states + UX notes), t
    tone); clear primary action and hierarchy; related things grouped, distinct groups separated;
    consistent with neighbouring screens' mental models and terminology; every state present
    (empty, loading, error, success, disabled, permission-denied, long/missing content);
-   controls name their action; errors name problem + recovery.
+   the text on screen matches the PRD's Copy table (a difference is a finding; weak wording in the table
+   itself is a Minor finding against the spec); controls name their action.
 3. **R5 — Non-functional:** a11y — axe scan (via Playwright), keyboard-only walk (tab order, visible
    focus, no traps), labels/names, contrast (4.5:1 text, 3:1 large/UI), touch targets, reduced motion;
    SEO basics where pages are public (title, meta description, headings, canonical, alt text);

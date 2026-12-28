@@ -791,6 +791,32 @@ def cmd_check(a):
     sys.exit(0 if run_checks(only, a.quiet) else 1)
 
 
+UI_STATES = ("empty", "loading", "error", "success", "permission-denied")
+NOT_NEEDED = {"", "-", "—", "–", "no", "n/a", "na"}
+
+
+def _copy_gaps(prd: str) -> list[str]:
+    """Every state marked in PRD § Screens & states needs its wording in § Copy."""
+    lines = prd.splitlines()
+    h = heading_index(lines, r"^###\s+Screens & states\b")
+    if h is None:
+        return []
+    _, hdr, screens = find_table(lines, h + 1, len(lines), "Screen")
+    if not hdr or not screens or [c.lower() for c in hdr[:2]] == ["screen", "state"]:
+        return []
+    cols = {c.lower(): i for i, c in enumerate(hdr)}
+    c = heading_index(lines, r"^###\s+Copy\b")
+    rows = find_table(lines, c + 1, len(lines), "Screen")[2] if c is not None else []
+    written = {(r[0].lower(), r[1].lower()) for _, r in rows if len(r) > 2 and r[2].lower() not in NOT_NEEDED}
+    gaps = []
+    for _, r in screens:
+        for state in UI_STATES:
+            i = cols.get(state)
+            if i is not None and i < len(r) and r[i].lower() not in NOT_NEEDED and (r[0].lower(), state) not in written:
+                gaps.append(f"prd.md § Copy: no wording for '{r[0]}' / {state}")
+    return gaps
+
+
 def cmd_gate(a):
     plan = Plan()
     wi = plan.get(a.wi)
@@ -816,6 +842,7 @@ def cmd_gate(a):
         for sec in ("Acceptance criteria", "Attribute validation", "Threat model", "Risks", "Dependency assumptions"):
             if sec.lower() not in prd.lower():
                 problems.append(f"prd.md missing section '{sec}'")
+        problems += _copy_gaps(prd)
         unmet = [x for x in wi.deps if (plan.resolve_dep(x) is None or plan.resolve_dep(x).status not in ("Specified", "In Progress", "Implemented", "In Review", "Changes Requested", "Fixed", "Verified", "Human Approved", "Done"))]
         if unmet and "dependency assumptions" in prd.lower():
             print(f"NOTE dependencies not yet specified: {', '.join(unmet)} — PRD § Dependency assumptions must describe their assumed contracts")

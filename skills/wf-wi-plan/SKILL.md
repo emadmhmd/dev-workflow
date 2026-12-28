@@ -35,7 +35,10 @@ Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/conventions-for-agents.md`
    risks, traceability matrix.
    4a. **Shape the UI (if any)** against `design-direction.md`: job & audience, primary action,
    hierarchy, layout & responsiveness, realistic content ranges (min/typical/max), states and
-   transitions, copy. Intent, not CSS. Do not invent a new visual direction.
+   transitions. Intent, not CSS. Do not invent a new visual direction. Then write the **Copy** table in § 9:
+   the actual wording for every state marked `yes`, on every screen (headline or message, and the button or
+   link label). An empty state says what will appear here and how to start; an error says what happened and
+   what to do next. The DoR gate fails when a marked state has no copy.
 5. **Clarify** — list ambiguities. Ask the user ≤ 5 questions with recommended answers, or record
    each as an assumption with owner + default in PRD § Open questions.
 6. **Plan & tasks** — `tasks.md`: per task the approach (layers, files, patterns), order, TC IDs it

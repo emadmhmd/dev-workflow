@@ -432,6 +432,22 @@ class SetupHelpers(plugin.Project):
         self.assertRegex(text, r"sad\.md \|[^\n]*\| Active \|")
         self.assertIn("{{ms}}", (d / "nfrd.md").read_text(encoding="utf-8"))
 
+    def test_dor_needs_copy_for_every_marked_state(self):
+        self.wf("scaffold-spec", "WI-02")
+        p = self.tmp / "docs/specs/WI-02-auth-login/prd.md"
+        text = p.read_text(encoding="utf-8")
+        table = "| Screen | Empty | Loading | Error | Success | Permission-denied | Notes |\n|---|---|---|---|---|---|---|\n"
+        copy = "| Screen | State | Heading / message | Action label |\n|---|---|---|---|\n"
+        self.assertIn(table, text)
+        self.assertIn(copy, text)
+        self.assertNotIn("§ Copy", self.wf("gate", "dor", "WI-02", ok=False).stdout)  # no screens yet
+        text = text.replace(table, table + "| Login | — | yes | yes | n/a | — | |\n")
+        p.write_text(text.replace(copy, copy + "| Login | Loading | Signing you in… | |\n"), encoding="utf-8")
+        out = self.wf("gate", "dor", "WI-02", ok=False).stdout
+        self.assertIn("no wording for 'Login' / error", out)
+        self.assertNotIn("'Login' / loading", out)
+        self.assertNotIn("'Login' / success", out)
+
     def test_upgrade_config(self):
         p = self.tmp / ".wf/config.json"
         old = {"kit_version": "1.0.0", "project": {"name": "N", "code": "N"}, "commands": {"lint": "mylint"},

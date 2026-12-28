@@ -34,10 +34,19 @@
 
 ## 9. UI (N/A — <reason> if no UI)
 ### Screens & states
+Mark each state `yes`, or `—` when it can't happen on that screen.
+
 | Screen | Empty | Loading | Error | Success | Permission-denied | Notes |
 |---|---|---|---|---|---|---|
+### Copy
+The real wording for every state marked `yes`, in the tone of design-direction.md. Error messages for single
+fields stay in § 5.
+
+| Screen | State | Heading / message | Action label |
+|---|---|---|---|
+
 ### UX notes (shaped against design-direction.md)
-Job & audience · primary action · hierarchy · layout & responsiveness · copy · interactions.
+Job & audience · primary action · hierarchy · layout & responsiveness · interactions.
 
 ## 10. API contract (N/A — <reason> if none)
 | Method | Path | Auth / roles | Request | Response (2xx) | Errors (code → meaning) |
