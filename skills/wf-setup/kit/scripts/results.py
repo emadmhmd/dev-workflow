@@ -142,28 +142,68 @@ def read_coverage(root: Path, reports: list[Path]) -> dict[str, tuple[int, int]]
     return out
 
 
+def read_line_hits(root: Path, reports: list[Path]) -> dict[str, dict[int, bool]]:
+    """file -> {line number: was it run}, from lcov or coverage.py json (a summary has no lines)."""
+    out: dict[str, dict[int, bool]] = {}
+
+    def add(report, name, lines):
+        rel = _rel_source(root, report, name)
+        if rel:
+            seen = out.setdefault(rel, {})
+            for n, hit in lines.items():
+                seen[n] = seen.get(n, False) or hit
+
+    for p in reports:
+        try:
+            if p.name == "lcov.info":
+                name, lines = None, {}
+                for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+                    if line.startswith("SF:"):
+                        name, lines = line[3:].strip(), {}
+                    elif line.startswith("DA:"):
+                        n, hits = line[3:].split(",")[:2]
+                        lines[int(n)] = hits.strip() != "0"
+                    elif line.startswith("end_of_record") and name:
+                        add(p, name, lines)
+            elif p.name == "coverage.json":
+                for name, f in json.loads(p.read_text(encoding="utf-8")).get("files", {}).items():
+                    if "executed_lines" in f:
+                        add(p, name, {**{n: False for n in f.get("missing_lines", [])},
+                                      **{n: True for n in f["executed_lines"]}})
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+            print(f"WARNING unreadable coverage report skipped: {p}")
+    return out
+
+
 def _pct(pairs) -> float | None:
     pairs = list(pairs)
     total = sum(t for _, t in pairs)
     return round(100 * sum(c for c, _ in pairs) / total, 2) if total else None
 
 
-def coverage_record(root: Path, cfg: dict, cov: dict) -> dict:
-    """Overall figure plus the source files this branch changed."""
+def coverage_record(root: Path, cfg: dict, cov: dict, hits: dict | None = None) -> dict:
+    """Overall figure plus what this branch changed: only its own lines where the report has line data,
+    so old untested code in a file it touched doesn't count against it; otherwise the whole file."""
     rec = {"overall": _pct(cov.values())}
     changed = ev.changed_lines(root, cfg)
     if changed is None:
         return rec
     ignore = ev.matcher(COVERAGE_IGNORE + ((cfg.get("paths", {}) or {}).get("coverage_ignore") or []))
     files = [f for f in sorted(changed) if not ignore(f)]
-    rec["changed"] = {"overall": _pct(cov[f] for f in files if f in cov),
-                      "files": {f: _pct([cov[f]]) for f in files if f in cov},
-                      "not_measured": [f for f in files if f not in cov]}
+    hits, part = hits or {}, {}
+    for f in files:
+        if f in hits:
+            own = [hits[f][i + 1] for i in changed[f] if i + 1 in hits[f]]
+            part[f] = (sum(own), len(own))
+        elif f in cov:
+            part[f] = cov[f]
+    rec["changed"] = {"overall": _pct(part.values()), "files": {f: _pct([p]) for f, p in part.items()},
+                      "not_measured": [f for f in files if f not in part]}
     return rec
 
 
 def coverage_problems(cov: dict, quality: dict) -> list[str]:
-    """Default scope `changed`: the threshold applies to files this WI changed, and overall coverage may
+    """Default scope `changed`: the threshold applies to the lines this WI changed, and overall coverage may
     not fall below quality.coverage_baseline. Scope `overall`: the threshold applies to the project."""
     threshold = float(quality.get("coverage_threshold", 0) or 0)
     if threshold <= 0:
@@ -178,7 +218,7 @@ def coverage_problems(cov: dict, quality: dict) -> list[str]:
                         "paths.coverage_ignore): " + ", ".join(changed["not_measured"][:5]))
     if changed.get("overall") is not None and float(changed["overall"]) < threshold:
         low = ", ".join(f"{f} {v}%" for f, v in changed.get("files", {}).items() if v is not None and v < threshold)
-        problems.append(f"coverage of changed files {changed['overall']}% < threshold {threshold:g}% ({low})")
+        problems.append(f"coverage of changed code {changed['overall']}% < threshold {threshold:g}% ({low})")
     start = quality.get("coverage_baseline")
     if start is not None:
         if overall is None:
@@ -354,7 +394,7 @@ def collect(root: Path, cfg: dict, wi_id: str, only: list[str] | None) -> int:
         if isinstance(e, dict) and not e.get("revision"):
             e["revision"] = rec.get("revision", "")
     rec.update(revision=head, collected_at=ev._now(), junit=copies,
-               coverage=coverage_record(root, cfg, read_coverage(root, cov)))
+               coverage=coverage_record(root, cfg, read_coverage(root, cov), read_line_hits(root, cov)))
     ev._write_json(d / "results.json", rec)
     print(f"collected {len(copies)} junit report(s), overall coverage {rec['coverage']['overall']}% "
           f"→ {(d / 'results.json').relative_to(root).as_posix()}")

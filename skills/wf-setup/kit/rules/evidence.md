@@ -46,7 +46,7 @@ python .wf/scripts/results.py validate --wi <WI>
 
 ### Coverage
 With `quality.coverage_scope: "changed"` (default), `quality.coverage_threshold` applies to the source
-files this WI changed, and overall coverage may not fall below `quality.coverage_baseline` (stored by
+lines this WI changed (to whole changed files when the report is only a summary), and overall coverage may not fall below `quality.coverage_baseline` (stored by
 `results.py baseline`; `null` = not checked). A changed file that is missing from the report fails;
 list files that need no tests in `paths.coverage_ignore`. `"overall"` applies the threshold to the
 whole project instead.

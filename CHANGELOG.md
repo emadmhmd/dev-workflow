@@ -42,7 +42,7 @@ again; `Done` ones are not affected. The tests must write JUnit XML and coverage
   that match nothing (7.26).
 - Comprehension answers are checked wherever they stand in the pack, and each must be filled (7.27).
 - `results.py` reads the config and reports from the project root, so the coverage threshold is really
-  enforced (7.32). It applies to changed files; overall coverage may not fall below
+  enforced (7.32). It applies to the lines a WI changed; overall coverage may not fall below
   `quality.coverage_baseline` (7.33).
 - New tests are no longer reported as tampering; `allow-tamper` covers one version of a file (7.34).
 - The review budget counts source lines only and reads its limit from the config (7.35).

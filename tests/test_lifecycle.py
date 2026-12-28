@@ -245,7 +245,7 @@ class Lifecycle(plugin.Project):
 
     def test_low_coverage_of_changed_files(self):
         self.ready(code=CODE + "\n\ndef reset(user):\n    a = user\n    b = a\n    c = b\n    d = c\n    return d\n")
-        self.assertGateFails("coverage of changed files")
+        self.assertGateFails("coverage of changed code")
 
     def test_changed_file_missing_from_coverage(self):
         self.config(paths={"client": "web"})
@@ -486,6 +486,23 @@ class Units(unittest.TestCase):
         self.assertEqual({i for i, _ in got}, {4})
         self.assertIn("if (!(a > b && c !== d)) return 1; // a === b\n", [x for _, x in got])
         self.assertFalse(any("!!=" in x or "return not" in x for _, x in got))
+
+    def test_coverage_counts_only_changed_lines(self):
+        import tempfile
+        d = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, d, True)
+        git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=d, check=True, capture_output=True)
+        (d / "server").mkdir()
+        (d / "server/a.ts").write_text("old 1\nold 2\nold 3\nold 4\n")
+        git("init", "-b", "main"); git("add", "-A"); git("commit", "-m", "x"); git("switch", "-c", "wi/x")
+        (d / "server/a.ts").write_text("old 1\nold 2\nold 3\nold 4\nnew 5\nnew 6\n")
+        git("commit", "-am", "y")
+        report = d / "lcov.info"
+        report.write_text("SF:server/a.ts\nDA:1,0\nDA:2,0\nDA:3,0\nDA:4,0\nDA:5,1\nDA:6,0\nend_of_record\n")
+        cov, hits = self.rs.read_coverage(d, [report]), self.rs.read_line_hits(d, [report])
+        rec = self.rs.coverage_record(d, {}, cov, hits)
+        self.assertEqual((rec["overall"], rec["changed"]["overall"]), (16.67, 50.0))
+        self.assertEqual(self.rs.coverage_record(d, {}, cov)["changed"]["overall"], 16.67)
 
     def test_worst_junit_result_wins(self):
         import tempfile

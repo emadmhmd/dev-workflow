@@ -3,7 +3,7 @@
 Automated part: `python .wf/scripts/wf.py gate dod <WI>`. How each record is made: `.wf/rules/evidence.md`.
 
 - [ ] All tasks `Done`; every TC mapped to an automated test (`wf.py trace <WI> --code`) or recorded as manual evidence
-- [ ] Unit + integration tests pass; coverage of changed files ≥ threshold (`quality.coverage_threshold`, from NFRD) and overall coverage not below `quality.coverage_baseline`
+- [ ] Unit + integration tests pass; coverage of the changed code ≥ threshold (`quality.coverage_threshold`, from NFRD) and overall coverage not below `quality.coverage_baseline`
 - [ ] Lint, format, type-check, static analysis clean
 - [ ] No open Blocker/Major findings; Minor/Nit either Resolved or moved to Backlog tasks
 - [ ] E2E happy paths for this WI in `e2e/` and passing (full suite green)
