@@ -64,6 +64,30 @@ class T1Static(unittest.TestCase):
                     missing.add(f"{f.relative_to(ROOT)} -> .wf/{ref}")
         self.assertEqual(sorted(missing), [])
 
+    def test_versions_agree(self):
+        v = (KIT / "VERSION").read_text(encoding="utf-8").strip()
+        for p in (".claude-plugin/plugin.json", ".zcode-plugin/plugin.json"):
+            self.assertEqual(json.loads((ROOT / p).read_text(encoding="utf-8"))["version"], v, p)
+        self.assertEqual(json.loads((ROOT / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))["plugins"][0]["version"], v)
+        self.assertEqual(json.loads((KIT / "templates/config.tmpl.json").read_text(encoding="utf-8"))["kit_version"], v)
+        for s in (ROOT / "skills").glob("*/SKILL.md"):
+            self.assertIn(f"\n  version: {v}\n", s.read_text(encoding="utf-8"), s)
+        for p in ("README.md", "docs/methodology.md"):
+            self.assertIn(v, (KIT / p).read_text(encoding="utf-8")[:200], p)
+
+    def test_every_kit_script_is_used(self):
+        text = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "skills").glob("*/SKILL.md"))
+        code = "".join(p.read_text(encoding="utf-8") for p in (KIT / "scripts").glob("*.py"))
+        for p in (KIT / "scripts").glob("*.py"):
+            self.assertTrue(p.name in text or f"import {p.stem}" in code, f"nothing uses {p.name}")
+
+    def test_agents_template_headings_named_by_setup_exist(self):
+        setup = (ROOT / "skills/wf-setup/SKILL.md").read_text(encoding="utf-8")
+        tmpl = (KIT / "templates/agents-md.tmpl.md").read_text(encoding="utf-8").splitlines()
+        for h in ("## How we work — spec-driven + test-driven workflow", "## Workflow commands"):
+            self.assertIn(f"`{h}`", setup)
+            self.assertEqual(tmpl.count(h), 1)
+
     def test_no_obsolete_names(self):
         # CR2: specs folder is docs/specs; CR3: no rejudge-report files; D4: no auto tracker regeneration hook
         for f in list(ROOT.rglob("*.md")) + [ROOT / "hooks/claude-hooks.json", ROOT / "hooks/zcode-hooks.json"]:

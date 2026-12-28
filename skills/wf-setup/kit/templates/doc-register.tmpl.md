@@ -12,7 +12,7 @@ Index of every project document. Updated by the Close-Out of every workflow comm
 | docs/04-tech-specs/nfrd.md | Non-Functional Requirements | Fixed | 1.0 | Active | {{DATE}} | wf-setup |
 | docs/04-tech-specs/conventions/ | Conventions (fe, be, db, api, git) | Fixed + Lessons | 1.0 | Active | {{DATE}} | wf-setup |
 
-Statuses: `Draft`, `Active`, `Superseded`.
+Statuses: `Draft` (values not agreed yet — also any doc with open `{{...}}`), `Active`, `Superseded`.
 
 ## Project Overrides
 Deviations from fixed documents. Each must reference an `Accepted` ADR.

@@ -2,7 +2,7 @@
 name: wf-tracker
 description: Generates the spreadsheet view of the implementation plan on demand — implementation-tracker.xlsx with Dashboard, Work Items (with milestone dates), Tasks, Findings and History sheets — from the single Markdown plan. Use when the user says "wf-tracker" or asks for the tracker as Excel/xlsx.
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   usage: "wf-tracker [--out <path>]"
 ---
 

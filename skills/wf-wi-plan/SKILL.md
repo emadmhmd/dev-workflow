@@ -2,7 +2,7 @@
 name: wf-wi-plan
 description: Step 3 of the dev-workflow. Specifies one Work Item end to end — context pack, PRD (acceptance criteria, validation, API contract, data, UI states, NFRs, light threat model), tasks and test cases — then checks the Definition of Ready and sets the WI to Specified. WIs can be specified ahead of their dependencies. Use when the user says "wf-wi-plan WI-nn" or wants to spec the next work item.
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   usage: "wf-wi-plan <WI-ID>"
 ---
 

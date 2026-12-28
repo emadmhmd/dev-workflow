@@ -10,7 +10,8 @@ Commands
   status                            Tracker summary, in-flight WIs, blockers, next command
   validate                          Validate the implementation plan (IDs, deps, cycles, FR coverage)
   trace <WI> [--code]               Traceability FR -> task -> AC -> TC (-> test code with --code)
-  gate dor|dod <WI> [--run]         Automated part of the Definition of Ready / Done
+  gate dor|dod <WI> [--run] [--raise-findings]
+                                    Automated part of the Definition of Ready / Done
   check [--only a,b]                Run configured project commands (lint, typecheck, tests, build)
   next-id <kind> [--wi W] [--module M] [--cat C] [--count N]
                                     kinds: adr wi fr nfr task ac tc e2e rv pr
@@ -27,6 +28,8 @@ Commands
   vendor --source <skills-dir> [--targets agents,claude,github] [--dest dir]
                                     Copy wf-* skills into the project so every teammate/tool has them
   githooks install                  Install a tool-agnostic git pre-commit hook
+  placeholders [--update-register]  List unresolved {{...}} in docs; mark those docs Draft in the register
+  upgrade-config [--fix-test-globs] Add new config keys after a kit upgrade and report known-bad values
   doctor                            Check the kit/config/docs for problems
 """
 from __future__ import annotations
@@ -84,7 +87,7 @@ FINDING_STATUSES = ["Open", "Fixed", "Resolved", "Won't Fix?", "Won't Fix", "Bac
 OPEN_FINDING = {"Open", "Fixed"}          # block Verified
 PENDING_HUMAN = {"Won't Fix?"}             # decided at human review; blocks DoD
 SEVERITIES = ["Blocker", "Major", "Minor", "Nit"]
-SOURCE_RE = re.compile(r"^(Review|Rejudge-\d+|Human)$")
+SOURCE_RE = re.compile(r"^(Review|Rejudge-\d+|Human|Finalize)$")
 PLACEHOLDER_RE = re.compile(r"\{\{[^}]*\}\}|\bTBD\b|\bTODO\b")
 
 FR_RE = re.compile(r"\bFR-[A-Z0-9]+-\d{3}\b")
@@ -792,7 +795,7 @@ def cmd_gate(a):
     plan = Plan()
     wi = plan.get(a.wi)
     d = SPECS / wi.id
-    problems = []
+    problems, layer = [], []
     if a.gate == "dor":
         if wi.status not in ("Planned", "Specified"):
             problems.append(f"status is {wi.status}; DoR applies to Planned/Specified")
@@ -845,10 +848,44 @@ def cmd_gate(a):
             problems.append("project checks failed (see output above)")
     for p in problems:
         print(f"FAIL {p}")
+    if a.gate == "dod" and a.raise_findings:
+        _raise_gate_findings(wi, layer)
     print(f"gate {a.gate.upper()} {wi.id}: {'PASS (automated part)' if not problems else f'{len(problems)} problem(s)'}")
     if not problems:
         print(f"Now complete the judgement items in .wf/checklists/{a.gate}.md")
     sys.exit(1 if problems else 0)
+
+
+def _raise_gate_findings(wi: WorkItem, layer) -> None:
+    """Turn tamper and mutation failures into findings that wf-wi-fix can pick up."""
+    items = []
+    tampered = [m.rsplit(": ", 1)[-1] for k, m in layer if k == "tamper"]
+    if tampered:
+        items.append({"severity": "Blocker", "dimension": "R1", "source": "Finalize", "location": tampered[0],
+                      "title": "Tests changed after review without an authorisation", "evidence": ", ".join(tampered),
+                      "expected_vs_actual": "Reviewed tests stay as reviewed, or each change is tied to a finding",
+                      "suggested_fix": "Restore the test, or justify the change with evidence.py allow-tamper"})
+    weak = [m for k, m in layer if k == "mutation"]
+    if weak:
+        left = _ev.load_results(ROOT).get(wi.id, {}).get("mutation", {}).get("survivors", [])
+        items.append({"severity": "Major", "dimension": "R1", "source": "Finalize",
+                      "location": f"{left[0]['file']}:{left[0]['line']}" if left else "",
+                      "title": "Tests do not notice broken code (mutation score)",
+                      "evidence": weak[0] + ". Unnoticed: " + "; ".join(
+                          f"{x['file']}:{x['line']} `{x['from']}` → `{x['to']}`" for x in left[:10]),
+                      "expected_vs_actual": "A test fails for each change above; none did",
+                      "suggested_fix": "Add tests that assert the exact value or behaviour of these lines"})
+    if any(k == "budget" for k, _ in layer):
+        print("NOTE the review budget can't be fixed by wf-wi-fix — split the WI (wf-impl-plan --replan)")
+    if not items:
+        return
+    if wi.status != "Human Approved":
+        print(f"NOTE no findings raised: status is {wi.status}, not Human Approved")
+        return
+    ids = add_findings(wi, items)
+    cmd_set_status(argparse.Namespace(wi=wi.id, status="Changes Requested", by="wf-wi-finalize", force=False, why="",
+                                      note=f"DoD gate raised {', '.join(ids)}"))
+    print(f"raised {', '.join(ids)} — next: wf-wi-fix {wi.id}")
 
 
 def cmd_next_id(a):
@@ -885,13 +922,13 @@ def cmd_set_status(a):
             # review.json/results.json, checked at DoD and by the rejudge/human-review skills).
             if new == "Specified":
                 r = subprocess.run([sys.executable, str(Path(__file__).parent / "wf.py"), "gate", "dor", wi.id],
-                                   cwd=ROOT, capture_output=True, text=True)
+                                   cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
                 if r.returncode != 0:
                     die(f"{wi.id}: set-status {new} refused — DoR gate failed for this revision:\n"
                         + "\n".join(l for l in r.stdout.splitlines() if l.startswith("FAIL")))
             elif new == "Done":
                 r = subprocess.run([sys.executable, str(Path(__file__).parent / "wf.py"), "gate", "dod", wi.id],
-                                   cwd=ROOT, capture_output=True, text=True)
+                                   cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
                 if r.returncode != 0:
                     die(f"{wi.id}: set-status {new} refused — DoD gate failed for this revision:\n"
                         + "\n".join(l for l in r.stdout.splitlines() if l.startswith("FAIL")))
@@ -987,11 +1024,12 @@ def _insert_after_table(lines, heading_rx, first_header, row):
 
 
 def cmd_add_finding(a):
-    plan = Plan()
-    wi = plan.get(a.wi)
     raw = sys.stdin.read() if a.json == "-" else Path(a.json).read_text(encoding="utf-8")
     data = json.loads(raw)
-    items = data if isinstance(data, list) else [data]
+    print("\n".join(add_findings(Plan().get(a.wi), data if isinstance(data, list) else [data])))
+
+
+def add_findings(wi: WorkItem, items: list[dict]) -> list[str]:
     p = ensure_findings_file(wi.id, wi.title)
     created = []
     with file_lock(p):
@@ -1004,7 +1042,7 @@ def cmd_add_finding(a):
                 die(f"severity must be one of {SEVERITIES}: {f}")
             src = f.get("source", "Review")
             if not SOURCE_RE.match(src):
-                die(f"source must be Review, Rejudge-N or Human: got '{src}'")
+                die(f"source must be Review, Rejudge-N, Human or Finalize: got '{src}'")
             status = f.get("status", "Open")
             if status not in FINDING_STATUSES:
                 die(f"status must be one of {FINDING_STATUSES}")
@@ -1030,7 +1068,7 @@ def cmd_add_finding(a):
             lines.extend(detail)
             created.append(fid)
         write_lines(p, lines, nl, True)
-    print("\n".join(created))
+    return created
 
 
 def cmd_update_finding(a):
@@ -1408,6 +1446,93 @@ def cmd_doctor(a):
     sys.exit(1 if issues else 0)
 
 
+# ----------------------------------------------------------------------------- setup and upgrade helpers
+# Filled later by wf-project-plan or by the registers themselves, so open placeholders are normal there.
+PLANNED_DOCS = ["docs/00-registers/**", "docs/03-product/**", "docs/specs/**", "docs/reviews/**",
+                "docs/04-tech-specs/sdd.md", "docs/01-methodology/methodology.md"]
+
+
+def open_placeholders() -> dict[str, list[tuple[int, str]]]:
+    """doc -> [(line, placeholder)] for every {{...}}, whatever its case."""
+    skip = _ev.matcher(PLANNED_DOCS + (CFG.get("paths", {}).get("placeholder_ignore") or []))
+    out = {}
+    for f in _ev.project_files(ROOT):
+        if f.startswith("docs/") and f.endswith(".md") and not skip(f):
+            hits = [(i, m) for i, line in enumerate(read(ROOT / f).splitlines(), 1)
+                    for m in re.findall(r"\{\{[^{}]+\}\}", line)]
+            if hits:
+                out[f] = hits
+    return out
+
+
+def cmd_placeholders(a):
+    found = open_placeholders()
+    for f, hits in found.items():
+        print(f"{f}: {len(hits)} open")
+        for i, m in hits:
+            print(f"  {i}: {m}")
+    print(f"{sum(map(len, found.values()))} unresolved placeholder(s) in {len(found)} doc(s)")
+    if not a.update_register or not found:
+        return
+    reg = ROOT / "docs/00-registers/doc-register.md"
+    if not reg.exists():
+        die("docs/00-registers/doc-register.md not found")
+    lines, nl, tr = read_lines(reg)
+    _, hdr, rows = find_table(lines, 0, len(lines), "Path")
+    if not hdr or "status" not in [h.lower() for h in hdr]:
+        die("doc-register.md has no table with Path and Status")
+    c = [h.lower() for h in hdr].index("status")
+    for idx, r in rows:
+        path = r[0].strip("`")
+        if len(r) > c and r[c] == "Active" and any(f == path or (path.endswith("/") and f.startswith(path)) for f in found):
+            r[c] = "Draft"
+            lines[idx] = fmt_row(r)
+            print(f"register: {path} → Draft")
+    write_lines(reg, lines, nl, tr)
+
+
+def _default_globs(paths: dict) -> list[str]:
+    apps = [paths.get(k) for k in ("client", "server", "e2e") if paths.get(k)]
+    pats = [f"{x.strip('/')}/**/{y}" for x in dict.fromkeys(apps) for y in ("*.test.*", "*.spec.*", "test_*.py")]
+    files = _ev.project_files(ROOT, _ev.SKIP_DIRS | {"docs"})
+    return [p for p in pats if any(map(_ev.matcher([p]), files))]
+
+
+def cmd_upgrade_config(a):
+    p = ROOT / ".wf" / "config.json"
+    if not p.exists():
+        die(".wf/config.json missing — run wf-setup")
+    new = json.loads(read(TEMPLATES / "config.tmpl.json"))
+    old_version, added = CFG.get("kit_version", "?"), []
+
+    def merge(dst, src, prefix=""):
+        for k, v in src.items():
+            if k not in dst:
+                dst[k] = v
+                added.append(prefix + k)
+            elif isinstance(v, dict) and isinstance(dst[k], dict):
+                merge(dst[k], v, f"{prefix}{k}.")
+
+    merge(CFG, {k: v for k, v in new.items() if k != "project"})
+    CFG["kit_version"] = new["kit_version"]
+    print(f"kit {old_version} → {new['kit_version']}; new keys: {', '.join(added) or 'none'}")
+    globs = _ev.test_globs(CFG)
+    files = _ev.project_files(ROOT, _ev.SKIP_DIRS | {"docs"})
+    dead = [g for g in globs if not any(map(_ev.matcher([g]), files))]
+    if dead and a.fix_test_globs:
+        CFG["paths"]["test_globs"] = [g for g in globs if g not in dead] or _default_globs(CFG["paths"]) or globs
+        print(f"test_globs: {json.dumps(CFG['paths']['test_globs'])}")
+        dead = [g for g in dead if g in CFG["paths"]["test_globs"]]
+    for g in dead:
+        print(f"WARNING test_globs pattern matches no file: {g} — add --fix-test-globs to replace it")
+    _ev._write_json(p, CFG)
+    if PLAN.exists():
+        busy = [w.id for w in Plan().items if w.status in ("In Review", "Changes Requested", "Fixed", "Verified", "Human Approved")]
+        if busy:
+            print("NOTE evidence of these WIs must be recorded again with the new kit (review.json, approval, "
+                  f"results.json, baseline, mutation): {', '.join(busy)}")
+
+
 # ----------------------------------------------------------------------------- CLI
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="wf.py", description="dev-workflow helper", formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
@@ -1416,7 +1541,7 @@ def main(argv=None):
     p = sp.add_parser("status"); p.set_defaults(fn=cmd_status)
     p = sp.add_parser("validate"); p.add_argument("--quiet", action="store_true"); p.set_defaults(fn=cmd_validate)
     p = sp.add_parser("trace"); p.add_argument("wi"); p.add_argument("--code", action="store_true"); p.set_defaults(fn=cmd_trace)
-    p = sp.add_parser("gate"); p.add_argument("gate", choices=["dor", "dod"]); p.add_argument("wi"); p.add_argument("--run", action="store_true"); p.set_defaults(fn=cmd_gate)
+    p = sp.add_parser("gate"); p.add_argument("gate", choices=["dor", "dod"]); p.add_argument("wi"); p.add_argument("--run", action="store_true"); p.add_argument("--raise-findings", action="store_true", help="dod: turn tamper/mutation failures into findings and set Changes Requested"); p.set_defaults(fn=cmd_gate)
     p = sp.add_parser("check"); p.add_argument("--only"); p.add_argument("--quiet", action="store_true"); p.set_defaults(fn=cmd_check)
     p = sp.add_parser("next-id"); p.add_argument("kind"); p.add_argument("--wi"); p.add_argument("--module"); p.add_argument("--cat"); p.add_argument("--count", type=int, default=1); p.set_defaults(fn=cmd_next_id)
     p = sp.add_parser("set-status"); p.add_argument("wi"); p.add_argument("status"); p.add_argument("--by", required=True); p.add_argument("--note", default=""); p.add_argument("--force", action="store_true"); p.add_argument("--why", default="", help="mandatory reason when --force is used to bypass a gate"); p.set_defaults(fn=cmd_set_status)
@@ -1431,6 +1556,8 @@ def main(argv=None):
     p = sp.add_parser("agents"); p.add_argument("--tool", required=True, choices=["claude", "opencode", "copilot", "all"]); p.add_argument("--dest"); p.set_defaults(fn=cmd_agents)
     p = sp.add_parser("vendor"); p.add_argument("--source", required=True); p.add_argument("--targets", default="agents"); p.add_argument("--dest"); p.set_defaults(fn=cmd_vendor)
     p = sp.add_parser("githooks"); p.add_argument("action", choices=["install"]); p.set_defaults(fn=cmd_githooks)
+    p = sp.add_parser("placeholders"); p.add_argument("--update-register", action="store_true"); p.set_defaults(fn=cmd_placeholders)
+    p = sp.add_parser("upgrade-config"); p.add_argument("--fix-test-globs", action="store_true"); p.set_defaults(fn=cmd_upgrade_config)
     p = sp.add_parser("doctor"); p.set_defaults(fn=cmd_doctor)
     a = ap.parse_args(argv)
     a.fn(a)

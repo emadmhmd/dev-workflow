@@ -2,7 +2,7 @@
 name: wf-wi-finalize
 description: Step 9 of the dev-workflow. Closes a Human Approved Work Item — runs the Definition of Done gate, updates SDD/API docs to as-built, registers and CHANGELOG, moves remaining minor findings to the plan backlog, promotes recurring findings into convention Lessons, direct-merges the WI branch into main and marks the WI Done. Use when the user says "wf-wi-finalize WI-nn".
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   usage: "wf-wi-finalize <WI-ID>"
 ---
 
@@ -21,11 +21,13 @@ Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/docs-policy.md`, `.wf/rule
    `wf.py update-finding <ID> --status Backlog --by wf-wi-finalize --note "moved to plan backlog"`.
 3. **DoD gate** — first `python .wf/scripts/evidence.py mutation-run --wi <WI> --command "<unit test cmd>"`
    (only if `quality.mutation_threshold` is set; use the fastest command that covers this WI) — tests must
-   FAIL on deliberately broken code. Then `python .wf/scripts/wf.py gate dod <WI> --run` (tasks, findings,
+   FAIL on deliberately broken code. Then `python .wf/scripts/wf.py gate dod <WI> --run --raise-findings` (tasks, findings,
    review and human approval, executed tests and coverage, TC → test mapping, test tamper, review budget,
    mutation score, lint/types/tests/build) + the judgement items in `dod.md`. If it says `results.json`
    is missing or out of date, run `python .wf/scripts/results.py collect --wi <WI>` and repeat.
-   Any failure → stop, report, status unchanged (suggest `wf-wi-fix` or the specific action).
+   Tamper and mutation failures are raised as findings (Source = Finalize) and the WI moves to
+   `Changes Requested`: commit `docs(<module>): DoD findings [<WI>]` and suggest `wf-wi-fix <WI>`. Over
+   budget → recommend splitting the WI. Any other failure → stop and report; the status is unchanged.
 4. **Docs to as-built** (doc-writer): SDD (ERD, flows) and the API contract match the code;
    code-register rows for new/changed modules; `automation-test-cases.md` statuses → Passing;
    `CHANGELOG.md` entry from `.wf/templates/changelog-entry.tmpl.md`; doc-register rows.

@@ -2,7 +2,7 @@
 name: wf-wi-review
 description: Step 5 of the dev-workflow. Reviews an Implemented Work Item in fresh contexts across eight dimensions — automated quality, spec conformance, code quality, UI/UX, non-functional (a11y/SEO/perf), manual-style test execution, E2E regression and light security — writing every finding to the WI's single findings.md (Source = Review) and setting Verified or Changes Requested. Use when the user says "wf-wi-review WI-nn".
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   usage: "wf-wi-review <WI-ID> [--models \"…\"]"
 ---
 
@@ -36,7 +36,7 @@ stop and tell the user to run this command in a **new session** (or produce the 
 | R3 | Code quality | BE + FE reviewer | Conventions (+ Lessons), SAD boundaries, naming, duplication, error handling, logging, test quality, smell baseline. |
 | R4 | UI/UX | ui-judge | Design-direction fidelity, hierarchy, spacing, typography, states, responsiveness, copy; trivial polish allowed (logged). |
 | R5 | Non-functional | ui-judge + tester | a11y (axe, keyboard, contrast), SEO basics, perf budgets (Lighthouse/bundle, query counts). |
-| R6 | Manual-style testing | tester | Execute **all** TCs via Playwright MCP (browser) and API/CLI calls; record pass/fail + evidence in `test-cases.md` (*Last result*). |
+| R6 | Manual-style testing | tester | Execute **all** TCs via Playwright MCP (browser) and API/CLI calls; note pass/fail + evidence in `test-cases.md` (*Last result*). For every TC with level `manual`, also run `results.py record-manual` (`.wf/rules/evidence.md`) — the DoD gate reads that record, not the note. |
 | R7 | Automation regression | tester | Full `e2e/` suite (all WIs' happy paths) — already run by `collect` in R1; analyse its result. |
 | R8 | Light security | pen-tester | Threat-model mitigations, authz on every new endpoint, validation, secrets, headers, OWASP quick pass on the changed surface. |
 
@@ -47,6 +47,9 @@ stop and tell the user to run this command in a **new session** (or produce the 
    `Resolved` with note "duplicate of …"); check each severity against `severity.md` (adjust with a
    History note if inflated/deflated). Fill the *Review dimensions run* and *Automated quality* tables.
 4. **Verdict** — open Blocker or Major → `Changes Requested`; else → `Verified`.
+   Record it: `python .wf/scripts/evidence.py record-review --wi <WI> --implementer "<role@session that built it>"
+   --reviewer "<role@session that ran this review>" --verdict "<verdict>"` (writes `review.json`). Take the
+   implementer from the mission log or the commits; if you can't tell who it was, ask — never invent a name.
    `wf.py add-round --wi <WI> --type Review --by wf-wi-review --verdict "<verdict> @<short HEAD sha>"`
    then `wf.py set-status <WI> "<verdict>" --by wf-wi-review --note "B<n> M<n> m<n>"`.
 5. **Close-Out**. Next: `wf-wi-fix <WI>` (Changes Requested) or `wf-wi-human-review <WI>` (Verified).

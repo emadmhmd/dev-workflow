@@ -27,6 +27,8 @@ writes: docs/specs/<WI>/test-cases.md, docs/03-product/automation-test-cases.md,
   otherwise write and run a throwaway Playwright script under `e2e/.scratch/` (git-ignored).
 - Evidence per case: command + output excerpt, or screenshot path under
   `docs/specs/<WI>/evidence/`, or request/response pair.
+- Record every `manual` TC with `results.py record-manual` (`.wf/rules/evidence.md`); expected and actual are
+  what you saw in this run, and the artifact is a file you just made.
 - A failing case becomes a finding draft (severity per `.wf/rules/severity.md`) with exact repro.
 
 ## Never

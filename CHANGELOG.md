@@ -1,6 +1,29 @@
 # Changelog
 
 ## Unreleased
+
+## 1.1.0 — 2026-12-28
+**Upgrading a project:** run `wf-setup --upgrade`. It reports the old and new version and any test pattern
+that matches no file. Work Items between `In Review` and `Human Approved` need their evidence recorded
+again; `Done` ones are not affected. The tests must write JUnit XML and coverage files
+(`.wf/rules/evidence.md`).
+
+### The skills write the evidence themselves
+- `wf-wi-review` and `wf-wi-rejudge` record `review.json` (7.11); manual test cases are recorded for the
+  gate, not only noted in `test-cases.md` (7.13); `wf-wi-human-review` records the approval with its
+  revision (7.12).
+- `gate dod --raise-findings` turns changed tests and a low mutation score into findings
+  (Source = Finalize) and moves the WI to `Changes Requested`, so `wf-wi-fix` can start (7.10).
+
+### Setup and upgrade
+- `wf-setup` asks which license to use when the file is a placeholder (7.17), prepares services, env files
+  and browsers or lists what is missing (7.21), and names the exact `AGENTS.md` headings to copy (7.23).
+- `wf.py placeholders` lists unresolved `{{...}}` in docs, and `--update-register` marks those docs
+  `Draft` (7.22, 7.31).
+- `wf.py upgrade-config` adds new config keys and reports known-bad values (7.37).
+- The evidence guide is now part of every project (`.wf/rules/evidence.md`); `delivery.py` is used by
+  `wf-project-review` after a deploy. Removed `intake.py`, which no skill used (7.36).
+
 ### A Work Item can reach `Done` without `--force`
 - Evidence is tied to the reviewed code instead of one commit: committing records and docs, or
   squash-merging, no longer invalidates it; any change to code, tests or config does. `wf-wi-finalize`

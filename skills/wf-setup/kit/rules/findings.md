@@ -12,7 +12,8 @@ append to it. There are no separate review-report or per-round rejudge-report fi
 3. **Details** — one `### <ID> — <title>` section per finding, appended to over time.
 
 ## Column values
-- **Source** (who raised it): `Review`, `Rejudge-1`, `Rejudge-2`, `Rejudge-3`, …, `Human`.
+- **Source** (who raised it): `Review`, `Rejudge-1`, `Rejudge-2`, `Rejudge-3`, …, `Human`, `Finalize`
+  (raised by the DoD gate for changed tests or a low mutation score).
 - **Dimension**: `R1`…`R8` (see `wf-wi-review`) or `HUMAN`.
 - **Status**: `Open` → `Fixed` (fixer claims fixed) → `Resolved` (verified by rejudge);
   `Open`/`Fixed` → `Won't Fix?` (fixer disputes; needs human) → `Won't Fix` (human approved);

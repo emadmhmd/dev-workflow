@@ -2,7 +2,7 @@
 name: wf-adr
 description: Records an Architecture Decision Record at any time — allocates the next ADR number, writes it from the template, adds it to the decision log, and records a Project Override when the decision deviates from a fixed document. Use when the user says "wf-adr \"<title>\"" or a hard-to-reverse decision needs recording.
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   usage: "wf-adr \"<title>\" [--status Proposed|Accepted] [--supersedes ADR-nnnn]"
 ---
 

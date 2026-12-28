@@ -248,6 +248,7 @@ Where things land:
 | Spec of a WI | `docs/specs/<WI-ID>/` (context, prd, tasks, test-cases) |
 | All findings of a WI (review + rejudges + human) | `docs/specs/<WI-ID>/findings.md` |
 | Human review pack | `docs/specs/<WI-ID>/human-review.md` |
+| Proof records (how and when) | `.wf/rules/evidence.md` |
 | Evidence / screenshots | `docs/specs/<WI-ID>/evidence/` |
 | Project reviews | `docs/reviews/` |
 | ADRs | `docs/04-tech-specs/adr/` |
@@ -321,7 +322,7 @@ Run from the project root: `python .wf/scripts/wf.py <command>` (use `python3` o
 
 **Each project**
 - Run `wf-setup --upgrade` — refreshes `.wf/` rules, roles, templates, checklists, scripts and the
-  methodology doc, merges new config keys, re-vendors skills. Your docs are never touched.
+  methodology doc, merges new config keys, reports test patterns that match no file, re-vendors skills. Your docs are never touched.
   Commit the result.
 
 ---

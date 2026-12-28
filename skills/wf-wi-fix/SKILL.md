@@ -2,7 +2,7 @@
 name: wf-wi-fix
 description: Step 6 of the dev-workflow. Fixes the open findings of a Work Item in severity order — reproduce, capture with a failing test, fix the root cause, go green — updating each finding in the WI's findings.md, then runs the full self-check and sets the WI to Fixed. Use when the user says "wf-wi-fix WI-nn" or after a review/rejudge requested changes.
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   usage: "wf-wi-fix <WI-ID> [--include-minor] [--models \"…\"]"
 ---
 

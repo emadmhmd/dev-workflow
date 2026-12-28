@@ -6,7 +6,7 @@ only shippable when the *actual* git revision, pipeline evidence, role-separated
 acceptance, and post-deploy smoke checks are all recorded and consistent.
 
 CLI (run from the project root):
-    python .wf/scripts/delivery.py validate release.json
+    python .wf/scripts/delivery.py docs/reviews/release.json
 
 release.json (all fields validated against the repo and each other):
 {

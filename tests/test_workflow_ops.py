@@ -1,4 +1,4 @@
-"""Tests for PR2: intake routing, mission runtime, delivery lifecycle.
+"""Tests for PR2: mission runtime, delivery lifecycle.
 
 Runs the real CLIs in a temp project (fixture copied from tests/fixtures/sample).
 """
@@ -9,7 +9,6 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FIXTURE = ROOT / "tests" / "fixtures" / "sample"
 KIT = ROOT / "skills" / "wf-setup" / "kit"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -20,47 +19,6 @@ PY = sys.executable
 
 def run(cwd, *args):
     return subprocess.run([PY, *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8")
-
-
-class Intake(unittest.TestCase):
-    def setUp(self):
-        import shutil, tempfile
-        self.tmp = Path(tempfile.mkdtemp(prefix="wf-intake-"))
-        shutil.copytree(FIXTURE / "docs", self.tmp / "docs")
-        (self.tmp / ".wf").mkdir()
-        for d in ("scripts", "templates", "roles", "rules", "checklists"):
-            shutil.copytree(KIT / d, self.tmp / ".wf" / d)
-
-    def tearDown(self):
-        import shutil
-        shutil.rmtree(self.tmp, ignore_errors=True)
-
-    def test_quick_stays_quick(self):
-        r = run(self.tmp, str(KIT / "scripts" / "intake.py"), "route", "--type", "quick", "--json")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        out = json.loads(r.stdout)
-        self.assertEqual(out["mode"], "Quick")
-        self.assertIn("verify change for real", out["requirements"])
-
-    def test_irreversible_escapes_quick(self):
-        r = run(self.tmp, str(KIT / "scripts" / "intake.py"), "route", "--type", "quick",
-                "--irreversible", "--json")
-        out = json.loads(r.stdout)
-        self.assertEqual(out["mode"], "Migration")
-
-    def test_migration_floor(self):
-        r = run(self.tmp, str(KIT / "scripts" / "intake.py"), "route", "--type", "migration", "--json")
-        self.assertEqual(json.loads(r.stdout)["mode"], "Migration")
-
-    def test_impact_finds_downstream(self):
-        r = run(self.tmp, str(KIT / "scripts" / "intake.py"), "impact", "--wi", "WI-01")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("WI-02", r.stdout)  # auth-login depends on foundation
-
-    def test_brownfield_runs(self):
-        r = run(self.tmp, str(KIT / "scripts" / "intake.py"), "brownfield")
-        self.assertEqual(r.returncode, 0)
-        self.assertIn("wf plan", r.stdout)
 
 
 class Missions(plugin.Project):

@@ -2,7 +2,7 @@
 name: wf-wi-rejudge
 description: Step 7 of the dev-workflow. Re-reviews a Fixed Work Item in a fresh context — verifies every fixed or disputed finding, checks the fix diff for regressions, re-runs automated checks and full test suites, records results and any new findings in the same findings.md (Source = Rejudge-N), and decides Verified, Changes Requested, or Blocked after the maximum rounds. Use when the user says "wf-wi-rejudge WI-nn".
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   usage: "wf-wi-rejudge <WI-ID> [--models \"…\"]"
 ---
 
@@ -26,10 +26,13 @@ never the fixer**. No new report file: everything goes into `docs/specs/<WI>/fin
      `--status "Won't Fix?" --by Rejudge-N --note "<agree/disagree + why>"`.
 4. **Regression check** — review the fix diff only; run `wf.py check`, then
    `python .wf/scripts/results.py collect --wi <WI>` (all suites + coverage; the old record is out of date
-   because code changed) and `evidence.py record-baseline --wi <WI>` (adds the new regression tests);
+   because code changed) and `evidence.py record-baseline --wi <WI>` (adds the new regression tests); execute the
+   `manual` TCs again and record each with `results.py record-manual`;
    re-run R1 automated checks; re-run R4/R5 only if fixes touched UI and R8 only if they
    touched security surfaces. New issues → `wf.py add-finding` with `"source": "Rejudge-N"`.
-5. **Verdict** (open = `Open` or `Fixed`):
+5. **Verdict** (open = `Open` or `Fixed`) — record it with `evidence.py record-review --wi <WI> --implementer "…"
+   --reviewer "<this reviewer>" --fixer "<who fixed>" --verdict "Verified|Changes Requested"` (`Blocked` is
+   recorded as Changes Requested):
    - no open Blocker/Major → `Verified`;
    - open Blocker/Major and N < max → `Changes Requested`;
    - open Blocker/Major and N ≥ max → `Blocked`; escalate to the user with a root-cause summary

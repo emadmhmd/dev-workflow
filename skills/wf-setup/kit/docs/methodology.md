@@ -1,5 +1,5 @@
 # Methodology — AI-Assisted Spec-Driven + Test-Driven Workflow
-> Kit version 1.0.0 · Fixed document (changes only via kit upgrade) · Source: dev-workflow plugin
+> Kit version 1.1.0 · Fixed document (changes only via kit upgrade) · Source: dev-workflow plugin
 
 This is the workflow every human and AI agent follows in this project. Rules live in `.wf/rules/`,
 roles in `.wf/roles/`, templates in `.wf/templates/`, checklists in `.wf/checklists/`, and the

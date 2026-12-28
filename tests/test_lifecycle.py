@@ -358,10 +358,88 @@ class Lifecycle(plugin.Project):
         self.assertEqual((rec["mutants"], rec["score"]), (3, 1.0))
         self.assertEqual((self.tmp / "api/login.py").read_bytes(), before)
 
+    # ------------------------------------------------------------------ findings raised by the gate (7.10)
+
+    def test_gate_raises_findings_and_the_fix_loop_ends_in_done(self):
+        self.config(quality={"mutation_threshold": 90})
+        self.commit("chore: threshold")
+        self.ready(tests=TESTS.replace("assert locked(5) is True", "locked(5)").replace("assert locked(4) is False", "locked(4)"))
+        r = self.wf("gate", "dod", WI, "--raise-findings", ok=False)
+        self.assertNotEqual(r.returncode, 0)
+        findings = (self.d / "findings.md").read_text(encoding="utf-8")
+        self.assertIn("| Finalize | Open |", findings)
+        self.assertIn("api/login.py:", findings)
+        self.assertIn("**Status:** Changes Requested", self.plan.read_text(encoding="utf-8"))
+        self.commit("docs: DoD findings")
+        # wf-wi-fix: a new test, no authorisation needed
+        self.write("api/test_lock.py", "from login import locked\n\n\ndef test_l():\n    'RV-WI02-001 TC-WI02-003'\n"
+                                       "    assert locked(5) is True and locked(4) is False\n")
+        self.wf("update-finding", "RV-WI02-001", "--status", "Fixed", "--by", "Fix-1")
+        self.wf("set-status", WI, "Fixed", "--by", "wf-wi-fix")
+        self.commit("fix: assert the lock")
+        # wf-wi-rejudge
+        self.collect_all()
+        self.tool("evidence.py", "record-baseline", "--wi", WI)
+        self.wf("update-finding", "RV-WI02-001", "--status", "Resolved", "--by", "Rejudge-1")
+        self.tool("evidence.py", "record-review", "--wi", WI, "--implementer", "backend-dev@s1", "--reviewer",
+                  "backend-reviewer@s4", "--fixer", "backend-dev@s3", "--verdict", "Verified")
+        self.wf("set-status", WI, "Verified", "--by", "wf-wi-rejudge")
+        self.commit("docs: rejudge")
+        self.approve()
+        self.mutate()
+        self.wf("set-status", WI, "Done", "--by", "wf-wi-finalize")
+
+    def test_tampering_becomes_a_finding_but_budget_does_not(self):
+        self.ready()
+        self.write("api/test_login.py", "# gone\n")
+        self.config(quality={"review_budget_max_lines": 1})
+        self.commit("test: tamper")
+        r = self.wf("gate", "dod", WI, "--raise-findings", ok=False)
+        self.assertIn("split the WI", r.stdout)
+        findings = (self.d / "findings.md").read_text(encoding="utf-8")
+        self.assertIn("without an authorisation", findings)
+        self.assertNotIn("budget", findings)
+
     def test_doctor_reports_dead_test_patterns(self):
         self.implement()
         self.config(paths={"test_globs": ["nowhere/**/*.spec.ts"]})
         self.assertIn("test_globs matches no file", self.wf("doctor", ok=False).stdout)
+
+
+class SetupHelpers(plugin.Project):
+    def test_placeholders_and_register(self):
+        d = self.tmp / "docs/04-tech-specs"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "nfrd.md").write_text("API p95 {{ms}} for {{project}}\n", encoding="utf-8")
+        (d / "sad.md").write_text("Agreed.\n", encoding="utf-8")
+        reg = self.tmp / "docs/00-registers/doc-register.md"
+        reg.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(plugin.KIT / "templates/doc-register.tmpl.md", reg)
+        out = self.wf("placeholders", "--update-register").stdout
+        self.assertIn("1: {{ms}}", out)
+        self.assertIn("2 unresolved placeholder(s) in 1 doc(s)", out)
+        text = reg.read_text(encoding="utf-8")
+        self.assertRegex(text, r"nfrd\.md \|[^\n]*\| Draft \|")
+        self.assertRegex(text, r"sad\.md \|[^\n]*\| Active \|")
+        self.assertIn("{{ms}}", (d / "nfrd.md").read_text(encoding="utf-8"))
+
+    def test_upgrade_config(self):
+        p = self.tmp / ".wf/config.json"
+        old = {"kit_version": "1.0.0", "project": {"name": "N", "code": "N"}, "commands": {"lint": "mylint"},
+               "paths": {"client": "web", "server": "api", "test_globs": ["src/**/*.spec.ts"]},
+               "quality": {"coverage_threshold": 70}}
+        p.write_text(json.dumps(old), encoding="utf-8")
+        (self.tmp / "api").mkdir()
+        (self.tmp / "api/a.spec.ts").write_text("x", encoding="utf-8")
+        out = self.wf("upgrade-config").stdout
+        new = (plugin.KIT / "VERSION").read_text(encoding="utf-8").strip()
+        self.assertIn(f"kit 1.0.0 → {new}", out)
+        self.assertIn("WARNING test_globs pattern matches no file: src/**/*.spec.ts", out)
+        cfg = json.loads(p.read_text(encoding="utf-8"))
+        self.assertEqual((cfg["quality"]["coverage_threshold"], cfg["quality"]["coverage_scope"]), (70, "changed"))
+        self.assertEqual((cfg["commands"]["lint"], cfg["paths"]["test_globs"]), ("mylint", ["src/**/*.spec.ts"]))
+        self.wf("upgrade-config", "--fix-test-globs")
+        self.assertEqual(json.loads(p.read_text(encoding="utf-8"))["paths"]["test_globs"], ["api/**/*.spec.*"])
 
 
 class Units(unittest.TestCase):

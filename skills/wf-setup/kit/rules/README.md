@@ -13,4 +13,5 @@ coding agent (Claude Code, Codex, Cursor, Gemini CLI, Copilot, OpenCode, ...) ca
 | `lifecycle.md` | all | WI statuses, allowed transitions, gates |
 | `severity.md` | review / fix / rejudge / human review | Severity scale and review-loop rules |
 | `findings.md` | review / fix / rejudge / human review / finalize | The single findings file per WI |
+| `evidence.md` | review / fix / rejudge / human review / finalize | Proof records: how to write them, when they are valid |
 | `docs-policy.md` | all | Fixed vs variable docs, ADR rule, registers |

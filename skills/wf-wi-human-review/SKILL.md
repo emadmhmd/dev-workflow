@@ -2,7 +2,7 @@
 name: wf-wi-human-review
 description: Step 8 of the dev-workflow. Prepares a human review pack for a Verified Work Item — what was built, acceptance-criteria checklist with evidence, run commands, click-path demo script, screenshots, open minor findings, Won't Fix decisions and ADRs — then records the human's Approve / Request-changes verdict. Use when the user says "wf-wi-human-review WI-nn".
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   usage: "wf-wi-human-review <WI-ID>"
 ---
 
@@ -33,7 +33,10 @@ their decision. Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/findings.m
    - **Request changes** — the human's notes; for each, agree the severity with them.
    Never assume approval; wait for the human's explicit answer.
 4. **Record**
-   - Fill § Verdict (decision, reviewer name, date, notes).
+   - Copy the human's own answers into § 8, then `python .wf/scripts/evidence.py record-approval --wi <WI>
+     --reviewer "<their name>" --decision approve|request-changes --notes "<their words>"`. It fills
+     § Verdict with the date and the reviewed revision; never type a hash, and never answer § 8 for them.
+     If it refuses because the code changed, the review is out of date: run `wf-wi-review` again.
    - `Won't Fix?` decisions → `wf.py update-finding <ID> --status "Won't Fix"|Open --by Human --note "…"`.
    - Each change request → `wf.py add-finding` with `"source": "Human"`, `"dimension": "HUMAN"`.
    - `wf.py add-round --wi <WI> --type Human --by "<reviewer>" --verdict "<Approve|Request changes>"`.

@@ -2,7 +2,7 @@
 name: wf-project-review
 description: Step 10 of the dev-workflow. Heavy whole-system review before a release or milestone — full security audit (threat model, OWASP Top-10 + API Top-10, authz matrix of every role × endpoint), performance, accessibility/SEO, architecture, docs currency and a runbook dry-run from a fresh clone — ending in a filled readiness check and a Go / No-Go verdict. Use when the user says "wf-project-review" or asks whether the project is release-ready.
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   usage: "wf-project-review [--scope full|security|perf] [--models \"…\"]"
 ---
 
@@ -40,4 +40,9 @@ findings `PR-nnn` (`wf.py next-id pr --count N`) written into that report.
    an ADR) and every readiness section passes; otherwise **NO-GO** with the blocking list.
 8. Present the verdict and the top issues to the user. For NO-GO, propose fix WIs (`wf-impl-plan
    --replan`) or backlog rows.
-9. **Close-Out** (doc-register rows for the report and threat model).
+9. **After a deploy** (only when the user says the release was deployed; never deploy yourself) — write
+   `docs/reviews/release.json` with the user (format: header of `.wf/scripts/delivery.py`): candidate
+   revision, pipeline run, QA / product / UAT acceptance by three different people, authorizer, tested
+   rollback, smoke checks. Ask for facts you don't have; never fill in a person or a result yourself. Then
+   `python .wf/scripts/delivery.py docs/reviews/release.json` must print `PASS`. Report each problem it lists.
+10. **Close-Out** (doc-register rows for the report and threat model).

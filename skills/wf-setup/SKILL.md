@@ -2,7 +2,7 @@
 name: wf-setup
 description: Step 0 of the dev-workflow. Initialises the spec-driven + test-driven workflow inside a freshly cloned boilerplate repository (copies the .wf kit, creates the docs structure and fixed/variable docs, AGENTS.md/CLAUDE.md, config with run/test commands, smoke check, initial commit). Also upgrades the kit with --upgrade. Use when starting a new project from a boilerplate or when the user says "wf-setup".
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   usage: "wf-setup <project-name> [PROJECT-CODE] [--upgrade]"
 ---
 
@@ -36,7 +36,7 @@ Copy `kit/rules`, `kit/roles`, `kit/templates`, `kit/checklists`, `kit/scripts`,
 `kit/MCP-SETUP.md`, `kit/VERSION` into `.wf/`. If the boilerplate root has a prefilled config
 (`wf.config.example.json`, or another neutral name the user points to — `.wf/config.json` itself
 can't hold it, since its presence makes setup stop and offer `--upgrade` instead) start
-`.wf/config.json` from it; otherwise from `.wf/templates/config.tmpl.json`. Either way, replace
+`.wf/config.json` from it, then run `python .wf/scripts/wf.py upgrade-config` to add any key it lacks; otherwise from `.wf/templates/config.tmpl.json`. Either way, replace
 `{{PROJECT_NAME}}` / `{{PROJECT_CODE}}`. A prefilled file's values (paths, commands, quality) are
 still shown to the user at step 6 for confirmation, not applied silently.
 Verify: `python .wf/scripts/wf.py --help` runs (Python ≥ 3.9 required; if missing, tell the user).
@@ -52,6 +52,17 @@ template's own `{{...}}` placeholders meant to stay literal until that feature i
 names). For any other matched placeholder (ports, domains, …) ask the user in one batch (≤ 5
 questions, each with a recommended value).
 
+**License.** Before replacing anything in `LICENSE`/`LICENSE.md`/`LICENSE.txt`, read it. If it says it is
+a placeholder (e.g. "this is a placeholder license"), don't stamp a name and year into it: ask once which
+license the project uses — MIT, Apache-2.0, proprietary (all rights reserved), or "decide later" — then
+write the full text of the choice with the real holder and year. "Decide later" leaves the file untouched
+and adds it to the open items. No license file, or a real one → no question.
+
+**Lowercase placeholders.** Run `python .wf/scripts/wf.py placeholders`. It lists every unresolved
+`{{...}}` in the docs, such as `{{ms}}` in the NFRD. Never replace these yourself: show the list and
+let the user resolve them now, or keep them as open items. For one that is meant to stay literal, add its
+file to `paths.placeholder_ignore`.
+
 ### 5. Docs structure
 Create (never overwrite existing files):
 ```
@@ -66,7 +77,10 @@ docs/specs/          (empty, .gitkeep)
 docs/reviews/        (empty, .gitkeep)
 ```
 If the boilerplate keeps fixed docs elsewhere, move nothing — record their real paths in
-`doc-register.md` instead. Mark kit starters as `Status: Draft (starter — review)` in the register.
+`doc-register.md` instead. Mark kit starters as `Draft` in the register.
+Then run `python .wf/scripts/wf.py placeholders --update-register`: a doc that still has unresolved
+placeholders, including the boilerplate's own SAD/NFRD, becomes `Draft`. It turns `Active` only when the
+user says its values are agreed.
 If `sad.md`/`nfrd.md`/`runbook.md` are starters, fill what you can detect (stack, versions,
 commands) and list the rest as open items for the user.
 
@@ -74,17 +88,24 @@ commands) and list the rest as open items for the user.
 Detect commands from the runbook, `package.json` scripts, `Makefile`, `pyproject.toml`,
 `docker-compose.yml`, etc. Fill `.wf/config.json → commands` (install, run, format, format_file
 with `{file}`, lint, lint_file, typecheck, test_unit, test_integration, test_e2e, coverage, build,
-static_analysis, dependency_audit) and `paths` (client, server, e2e — the boilerplate's real
+static_analysis, dependency_audit; optional: `setup` — the script that prepares a fresh clone, such as
+`npm run setup` — and `e2e_setup`, such as `npx playwright install chromium` in the e2e app) and `paths` (client, server, e2e — the boilerplate's real
 top-level folder names, whatever they are called here, never assumed to be literally `client`/
 `server`). Build `test_globs` FROM those detected `client`/`server`/`e2e` values (e.g. if the
 backend folder is `api/`, the test globs become `api/**/*.test.*`, `api/**/test_*.py`, …), never
-copy `config.tmpl.json`'s own `client`/`server` defaults verbatim. Read the coverage threshold and
+copy `config.tmpl.json`'s own `client`/`server` defaults verbatim. Then check that the tests write JUnit XML and coverage files where `.wf/rules/evidence.md` says; if not,
+list it as an open item, because no WI can pass the DoD without them. Read the coverage threshold and
 max review rounds from the NFRD into `quality` (D7). Show the table to the user and confirm in one
 question.
 
 ### 7. Agent instructions (portable — CR4)
 - `AGENTS.md` from `.wf/templates/agents-md.tmpl.md`. If the boilerplate already has one, keep its
-  content and add the template's *How we work* and *Workflow commands* sections.
+  content and add exactly two sections from the template, each once and each skipped if that heading is
+  already there:
+  1. from the line `## How we work — spec-driven + test-driven workflow` up to, not including, the next
+     line that starts with `## `;
+  2. from the line `## Workflow commands` up to, not including, the next line that starts with `## `.
+  Afterwards check that each of the two headings appears exactly once in `AGENTS.md`.
 - `CLAUDE.md` = `@AGENTS.md` (template). Offer `GEMINI.md` with `@AGENTS.md` too.
 - Fill the commands table from config.
 
@@ -106,12 +127,26 @@ question.
 
 ### 9. .gitignore
 Append if missing: `.wf/state/`, `*.md.lock`, `docs/03-product/implementation-tracker.xlsx`,
-`e2e/.scratch/`.
+`e2e/.scratch/`, `__pycache__/`, and the folders the tests write to (coverage, JUnit and browser reports).
 
-### 10. Smoke check
-Run `install`, then `python .wf/scripts/wf.py check` (lint, typecheck, unit, integration, build).
+### 10. Prepare and smoke check
+Prepare the project in this order, and keep a list of what you could not do:
+1. **Env files** — if `commands.setup` is empty, copy each `.env.example` to `.env` where that is
+   missing. Never overwrite one. Leave secrets to the user or the project's own generator.
+2. **Services** — if the tests need a database or cache and the project has a compose file, ask once, then
+   start only those services and wait until they are healthy. Without Docker, name what must be running.
+   Check that a container already on that port belongs to this project, not to another clone.
+3. **Install** — run `commands.setup` if set (it installs, and usually migrates and seeds); otherwise
+   `commands.install`, then the runbook's migration command.
+4. **Browsers** — run `commands.e2e_setup` if set.
+
+If a step is impossible or the user declines, don't let it surface as failing tests: print
+**"Before the tests can run"** with the exact commands, in order.
+
+Then run `python .wf/scripts/wf.py check` (lint, typecheck, unit, integration, build).
 It must pass on the empty project. On failure: show the failing command + output tail, propose a
-fix, and ask before changing boilerplate code. Then run `python .wf/scripts/wf.py doctor`.
+fix, and ask before changing boilerplate code. Then run `python .wf/scripts/results.py baseline` (stores today's
+overall coverage, which later WIs may not lower) and `python .wf/scripts/wf.py doctor`.
 
 ### 11. Initial commit
 `chore(wf): initialise dev-workflow kit for <project-name>` (nothing is pushed).
@@ -121,8 +156,12 @@ Follow `.wf/rules/close-out.md` (no WI). Next command: put raw inputs in `docs/0
 then run `wf-project-plan "<Project Name>"`.
 
 ## --upgrade
-Overwrite `.wf/rules`, `.wf/roles`, `.wf/templates`, `.wf/checklists`, `.wf/scripts`,
-`.wf/README.md`, `.wf/MCP-SETUP.md`, `.wf/VERSION` and `docs/01-methodology/methodology.md` from
-the kit; merge new keys into `.wf/config.json` without changing existing values; re-vendor skills
-if `.agents/skills/wf-*` exists. Never touch other docs. Show `kit_version` old → new, update the
+Replace `.wf/rules`, `.wf/roles`, `.wf/templates`, `.wf/checklists` and `.wf/scripts` as whole folders, so
+files the kit dropped disappear, and overwrite `.wf/README.md`, `.wf/MCP-SETUP.md`, `.wf/VERSION` and
+`docs/01-methodology/methodology.md` from the kit. Run `python .wf/scripts/wf.py upgrade-config`: it adds
+new keys without changing existing values, prints the old → new version and warns about test patterns that
+match no file. For those, show the user the current and proposed patterns, then run it again with
+`--fix-test-globs`. If it lists WIs whose evidence must be recorded again, tell the user. If
+`quality.coverage_baseline` is null, offer `results.py baseline`. Re-vendor skills
+if `.agents/skills/wf-*` exists. Never touch other docs. Update the
 doc-register row and commit `chore(wf): upgrade kit to <version>`.

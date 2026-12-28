@@ -2,7 +2,7 @@
 name: wf-status
 description: Shows the dev-workflow tracker summary — Work Items by status, progress, open findings, blockers, the active mission, and the next recommended command. Use when the user says "wf-status" or asks where the project stands / what to do next.
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   usage: "wf-status [WI-ID]"
 ---
 
