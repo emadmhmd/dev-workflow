@@ -22,10 +22,14 @@ Role: `doc-writer` (optional). Mission: `python .wf/scripts/wf.py mission start 
    Prefactoring that makes later slices easy goes first.
 5. **Priority** — MoSCoW from the FRD; Must first within dependency constraints; Won't FRs are not planned.
 6. **Group into WIs** — topological order, clustered by module (one module, max two), **3–8 tasks**,
-   one focused session each. IDs `WI-nn-<kebab-slug>`, tasks `WI-nn.Tnn`.
+   one focused session each. **Size against the review budget:** read `quality.review_budget_max_lines` from
+   `.wf/config.json` and estimate each WI's changed *source* lines (tests, docs, lock and generated files
+   don't count). Aim for 60–70% of the budget: with 400, plan for 240–280 lines, because review and fix
+   rounds add more to the same branch. Estimate from similar code in the repo where there is any. Over the
+   target → split by user flow, never into "backend WI" and "frontend WI". IDs `WI-nn-<kebab-slug>`, tasks `WI-nn.Tnn`.
 7. **Validate** — no WI depends on a later WI; every non-Won't FR covered; each WI needs ≤ ~5 docs.
 8. **Present for approval before writing**: numbered WI list (title, module, depends on, what it
-   delivers end to end, FRs, task count) + Mermaid dependency graph. Ask: granularity right? blocking
+   delivers end to end, FRs, task count, estimated source lines vs the budget) + Mermaid dependency graph. Ask: granularity right? blocking
    edges right? merge/split any? Iterate until approved.
 9. **Write** `docs/03-product/implementation-plan.md` from `.wf/templates/implementation-plan.tmpl.md`:
    front matter, Summary table, dependency graph, then one block per WI exactly in the template's
@@ -37,7 +41,7 @@ Role: `doc-writer` (optional). Mission: `python .wf/scripts/wf.py mission start 
 
 ## --replan (scope change)
 - Preserve IDs, statuses, tasks and History of existing WIs. Never renumber.
-- Only `Planned` WIs may be reordered, merged, split or removed (removed → keep the block with a
+- Only `Planned` WIs may be reordered, merged, split (also when over the review budget) or removed (removed → keep the block with a
   History note and status `Blocked` reason "descoped", or delete only if the user confirms).
 - New WIs get the next numbers (`wf.py next-id wi`); new tasks in existing `Planned` WIs get the next
   task numbers. Pull items from the plan's `## Backlog` section into WIs where they fit.
