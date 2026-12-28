@@ -899,7 +899,7 @@ def cmd_set_status(a):
         plan.set_summary(wi, "Status", new)
         plan.parse()
         wi = plan.get(wi.id)
-        note = (a.note or "") + (f" [forced: {a.why or 'no reason given'}]" if a.force and new not in allowed else "")
+        note = (a.note or "") + (f" [forced: {a.why or 'no reason given'}]" if a.force else "")
         plan.add_history(wi, f"{cur} → {new}", a.by, note)
         plan.save()
     print(f"{wi.id}: {cur} → {new}")

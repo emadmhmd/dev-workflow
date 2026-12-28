@@ -78,6 +78,12 @@ class EvidenceGates(plugin.Project):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("review.json", r.stderr + r.stdout)
 
+    def test_forced_done_is_logged(self):
+        self._full_spec()
+        self._walk()
+        self.wf("set-status", "WI-02", "Done", "--by", "t", "--force", "--why", "demo")
+        self.assertIn("[forced: demo]", self.plan.read_text(encoding="utf-8"))
+
     def test_empty_check_suite_fails(self):
         # GAP-05: unconfigured checks must not look like success
         r = self.wf("check", ok=False)

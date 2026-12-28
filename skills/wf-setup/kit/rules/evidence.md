@@ -73,5 +73,5 @@ python .wf/scripts/evidence.py mutation-run --wi <WI> --command "<fast unit test
 generated files (plus `paths.budget_ignore`) are ignored.
 
 ## Forced overrides
-`set-status --force` needs `--why "<reason>"`; the reason is written into the plan History as
-`[forced: <reason>]`.
+`set-status --force` skips the gate and is always written into the plan History as `[forced: <reason>]`.
+Give the reason with `--why "<reason>"`.
