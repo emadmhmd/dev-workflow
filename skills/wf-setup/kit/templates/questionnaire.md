@@ -45,6 +45,7 @@ carries a recommended answer; "yes" accepts it.
 20. Availability target, backup/restore expectations, environments.
 
 ## G. Design direction
+The answers are input for the rendered samples (wf-project-plan, step 5); the user decides from those.
 21. Brand assets (logo, colours, fonts)? Light/dark — chosen from the usage scene?
 22. Personality in 3–5 adjectives; references you like and dislike (and why).
 23. Density: data-heavy operator UI or spacious consumer UI?

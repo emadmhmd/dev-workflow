@@ -1,5 +1,5 @@
 # Design Direction — {{PROJECT_NAME}}
-> Version 0.1 · Status: Draft · Owner: wf-project-plan
+> Version 0.1 · Status: Draft · Owner: wf-project-plan · Chosen sample: `design-samples.html`
 
 ## 1. Surface modes
 | Surface | Mode (Operate · Read · Persuade · Experience) | Notes |

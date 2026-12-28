@@ -15,6 +15,13 @@ again; `Done` ones are not affected. The tests must write JUnit XML and coverage
 - `gate dod --raise-findings` turns changed tests and a low mutation score into findings
   (Source = Finalize) and moves the WI to `Changes Requested`, so `wf-wi-fix` can start (7.10).
 
+### Planning
+- `wf-impl-plan` sizes Work Items to 60–70% of the review budget (7.14).
+- `wf-wi-plan` and `wf-wi-implement` ask for exact expected values and warn before tests are frozen (7.15).
+- `wf-project-plan` asks whether it is an MVP, a POC or a full build and scopes accordingly (7.16), and lets the
+  user choose the design from rendered samples (7.19).
+- The PRD plans the wording of every UI state; the DoR gate fails when a state has none (7.18).
+
 ### Setup and upgrade
 - `wf-setup` asks which license to use when the file is a placeholder (7.17), prepares services, env files
   and browsers or lists what is missing (7.21), and names the exact `AGENTS.md` headings to copy (7.23).

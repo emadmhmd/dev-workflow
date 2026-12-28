@@ -53,7 +53,19 @@ budgets, SEO, hardening) as **one** ADR that lists each relaxation, plus the mat
 `.wf/config.json`. Never relax authentication, authorization, secret handling or the protection of real
 personal data. State in the ADR that the code must not go to production without a new decision.
 
-### 5. Write the deliverables (doc-writer, from templates)
+### 5. Design samples (skip if the product has no UI, or an existing brand/design system decides the look)
+Words like "clean" mean something different to everyone, so let the user choose from what they see:
+1. Copy `.wf/templates/design-samples.tmpl.html` to `docs/03-product/design-samples.html` and fill `SAMPLES`
+   with **2–3 candidates that really differ** in type, colour, density and shape. Base them on the answers to
+   § G; use the product's own words, not placeholder text. Respect fixed brand assets in every candidate.
+2. Open it in a browser and fix every contrast value the page marks as too low.
+3. Show it to the user: the rendered page, or screenshots if their tool can't open it. Ask which one, and
+   what to change or mix. Repeat until they pick; two rounds are normal.
+4. Record the choice: `python .wf/scripts/decisions.py record --wi PROJECT --question "Design direction"
+   --options "<names>" --chosen "<pick>" --rationale "<their words>" --by wf-project-plan --human`.
+Leave the final candidate in the file and delete the others.
+
+### 6. Write the deliverables (doc-writer, from templates)
 - `docs/03-product/project-overview.md` — problem, goals + KPIs, roles summary, scope / out of scope,
   the block for the project type (MVP boundary, what the POC tests, or phases), assumptions, constraints, risks.
 - `docs/03-product/frd.md` — glossary, modules, FRs `FR-<MOD>-nnn` with MoSCoW, **roles matrix**
@@ -61,11 +73,12 @@ personal data. State in the ADR that the code must not go to production without 
   rules, default, message), business rules `BR-…`, user journeys, open questions.
 - `docs/04-tech-specs/sdd.md` — context diagram, ERD (Mermaid), key sequence flows, state machines,
   API overview, integration map, cross-cutting design.
-- `docs/03-product/design-direction.md` — surface modes, personality/tone, typography, colour tokens,
+- `docs/03-product/design-direction.md` — filled from the chosen sample (its real fonts, colours, spacing and
+  radius), not from adjectives: surface modes, personality/tone, typography, colour tokens,
   spacing/layout, components & states, motion, a11y target, anti-patterns, references.
 - Update `AGENTS.md` § Project/Stack with a one-paragraph summary.
 
-### 6. Review pass (self-check, then show the user)
+### 7. Review pass (self-check, then show the user)
 - FRD vs brainstorm: nothing dropped silently (list anything intentionally excluded).
 - FRD vs SDD: every entity in the ERD is in the validation catalogue and vice versa; every role in
   journeys is in the roles matrix.
@@ -73,5 +86,5 @@ personal data. State in the ADR that the code must not go to production without 
 Present a short summary (modules, FR count by priority, roles, entities, open assumptions) and ask
 for approval or corrections.
 
-### 7. Close-Out
+### 8. Close-Out
 `.wf/rules/close-out.md`. Next command: `wf-impl-plan`.

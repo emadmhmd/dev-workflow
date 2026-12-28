@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design samples</title>
+<!--
+  Filled by wf-project-plan, step 5: replace SAMPLES below, nothing else. Two or three candidates that
+  really differ (not one design in three colours). Use the product's own words and data in `product`.
+  Fonts must be ones the project can ship; load them with a <link> if they aren't system fonts.
+  Open the file in a browser. The contrast figures are calculated from the colours.
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 16px/1.5 system-ui, sans-serif; background: #ececec; color: #1b1b1b; padding: 24px; }
+  body > h1 { font-size: 22px; } body > p { margin: 4px 0 24px; max-width: 70ch; }
+  main { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; }
+  .candidate > h2 { font-size: 18px; } .candidate > p { margin-bottom: 12px; }
+  .surface { background: var(--bg); color: var(--text); font-family: var(--body); padding: var(--space); border-radius: 6px; margin-bottom: 12px; }
+  .surface h3 { font: var(--headingWeight) 30px/1.15 var(--heading); margin-bottom: calc(var(--space) * .5); }
+  .muted { color: var(--muted); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space); margin: var(--space) 0; }
+  .card h4 { font: var(--headingWeight) 18px/1.3 var(--heading); }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: calc(var(--space) * .75); }
+  .surface button { font: 600 15px var(--body); min-height: 44px; padding: 0 18px; border-radius: var(--radius); border: 1px solid transparent; cursor: pointer; }
+  .primary { background: var(--primary); color: var(--onPrimary); }
+  .secondary { background: transparent; color: var(--text); border-color: var(--border) !important; }
+  .surface :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  .surface label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+  .surface input { width: 100%; min-height: 44px; padding: 0 12px; font: 16px var(--body); color: var(--text); background: var(--bg); border: 1px solid var(--danger); border-radius: var(--radius); }
+  .error { color: var(--danger); font-size: 14px; margin-top: 6px; }
+  .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; font-size: 11px; }
+  .swatches div { padding-top: 34px; overflow-wrap: anywhere; } .swatches i { display: block; height: 34px; margin-top: -34px; border-radius: 4px; border: 1px solid #0003; }
+  table { font-size: 13px; border-collapse: collapse; margin-top: 10px; width: 100%; } td { padding: 3px 0; border-top: 1px solid #0002; }
+  .bad { color: #a40000; font-weight: 700; }
+</style>
+</head>
+<body>
+<h1>Design samples</h1>
+<p>Compare them on a phone too. You can mix: "the type of A with the colours of B" is a good answer.</p>
+<main id="out"></main>
+<script>
+const SAMPLES = {
+  product: { heading: "Orders", intro: "12 orders are waiting to be packed.", card: "Order 1042", cardText: "3 items for Mona Adel, due today.",
+             primary: "Start packing", secondary: "View details", field: "Tracking number", value: "12-", error: "Enter all 10 digits of the tracking number." },
+  candidates: [
+    { name: "A · Quiet tool", why: "Dense and neutral, for people who work in it all day.",
+      heading: "system-ui, sans-serif", headingWeight: 650, body: "system-ui, sans-serif", space: "16px", radius: "6px",
+      light: { bg: "#ffffff", surface: "#f6f7f9", text: "#16191d", muted: "#555d68", border: "#cfd5dc", primary: "#1f5fbf", onPrimary: "#ffffff", danger: "#b3261e" },
+      dark: { bg: "#14171b", surface: "#1d2126", text: "#eceff2", muted: "#a5aeb8", border: "#3a424b", primary: "#8ab8ff", onPrimary: "#0c1a2e", danger: "#ffb4ab" } },
+    { name: "B · Warm editorial", why: "Calm and spacious, for people who visit now and then.",
+      heading: "Georgia, serif", headingWeight: 500, body: "Georgia, serif", space: "26px", radius: "0px",
+      light: { bg: "#fbf6ee", surface: "#ffffff", text: "#2b211a", muted: "#6b5a4d", border: "#dccfbf", primary: "#8a3b12", onPrimary: "#ffffff", danger: "#a01b1b" },
+      dark: { bg: "#1f1813", surface: "#2a211a", text: "#f4eadf", muted: "#c0ad9b", border: "#4b3c30", primary: "#f0a67a", onPrimary: "#2b1206", danger: "#ffb3a7" } },
+  ],
+};
+
+const lum = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const PAIRS = [["text", "bg"], ["text", "surface"], ["muted", "bg"], ["muted", "surface"], ["onPrimary", "primary"], ["danger", "surface"]];
+
+function surface(c, colours) {
+  const p = SAMPLES.product;
+  const id = `f${Math.random().toString(36).slice(2)}`;
+  const box = el("div", { className: "surface" },
+    el("h3", { textContent: p.heading }), el("p", { className: "muted", textContent: p.intro }),
+    el("div", { className: "card" }, el("h4", { textContent: p.card }), el("p", { className: "muted", textContent: p.cardText }),
+      el("div", { className: "row" }, el("button", { className: "primary", textContent: p.primary }), el("button", { className: "secondary", textContent: p.secondary }))),
+    el("div", { className: "card" }, el("label", { htmlFor: id, textContent: p.field }), el("input", { id, value: p.value }), el("p", { className: "error", textContent: p.error })));
+  for (const [k, v] of Object.entries({ ...colours, heading: c.heading, headingWeight: c.headingWeight, body: c.body, space: c.space, radius: c.radius })) box.style.setProperty(`--${k}`, v);
+  return box;
+}
+function checks(colours) {
+  const t = el("table");
+  for (const [fg, bg] of PAIRS) {
+    const r = contrast(colours[fg], colours[bg]);
+    t.append(el("tr", {}, el("td", { textContent: `${fg} on ${bg}` }), el("td", { className: r < 4.5 ? "bad" : "", textContent: `${r.toFixed(1)}:1${r < 4.5 ? " — too low, needs 4.5" : ""}` })));
+  }
+  return t;
+}
+for (const c of SAMPLES.candidates) {
+  const s = el("section", { className: "candidate" }, el("h2", { textContent: c.name }), el("p", { textContent: c.why }));
+  for (const mode of ["light", "dark"]) {
+    if (!c[mode]) continue;
+    const sw = el("div", { className: "swatches" });
+    for (const [k, v] of Object.entries(c[mode])) { const i = el("i"); i.style.background = v; sw.append(el("div", {}, i, `${k} ${v}`)); }
+    const d = el("details", {}, el("summary", { textContent: `Colours and contrast (${mode})` }), sw, checks(c[mode]));
+    d.open = PAIRS.some(([f, b]) => contrast(c[mode][f], c[mode][b]) < 4.5);
+    s.append(surface(c, c[mode]), d);
+  }
+  document.getElementById("out").append(s);
+}
+</script>
+</body>
+</html>
