@@ -5,7 +5,8 @@ Standard library only. Used by wf.py (gate dor/dod, set-status) and by the wf-* 
 File formats and rules: .wf/rules/evidence.md.
 
 Commands (<WI> is the short or the full ID; both write the same record):
-  record-review --wi W --implementer X --reviewer Y --verdict V [--fixer Z]   write review.json
+  record-review --wi W --implementer X --reviewer Y --verdict V [--fixer Z] --dim R1="…" … --dim R8="…"
+                                              write review.json; Verified needs all eight dimensions
   record-approval --wi W --reviewer NAME --decision approve|request-changes [--notes T]
   record-baseline --wi W [--reset --why R]    freeze test files; run again to add new ones
   tamper-check --wi W                         test files changed since the baseline
@@ -255,16 +256,96 @@ def _write_json(p: Path, data) -> None:
 
 # ----------------------------------------------------------------------------- A. review record
 
-def record_review(root: Path, wi_id: str, implementer: str, reviewer: str, verdict: str, fixer: str | None) -> Path:
+DIMENSIONS = {"R1": "automated quality", "R2": "spec conformance", "R3": "code quality", "R4": "UI/UX",
+              "R5": "non-functional", "R6": "manual-style testing", "R7": "E2E regression", "R8": "light security"}
+MAY_BE_NA = {"R4", "R5", "R7"}  # no UI, or no E2E suite; the others apply to every change
+_NA = re.compile(r"^n/?a\b[\s:.,;—–-]*(.*)$", re.I | re.S)
+_NOT_RUN = re.compile(r"^(not[ -](run|done|executed|checked|tested)|skipped|pending)\b|^(none|no|-)$", re.I)
+
+
+def parse_dimensions(items: list[str], revision: str) -> dict:
+    """`R4=axe clean, evidence/ui/` -> run with that evidence; `R4=N/A: no UI` -> not applicable, with the reason."""
+    out = {}
+    for item in items:
+        key, _, text = item.partition("=")
+        key, text = key.strip().upper(), " ".join(text.split())
+        if key not in DIMENSIONS:
+            die(f"--dim must look like R1=\"<evidence>\" (R1-R8), got {item!r}")
+        if key in out:
+            die(f"--dim {key} is given twice")
+        na = _NA.match(text)
+        if na:
+            if key not in MAY_BE_NA:
+                die(f"{key} ({DIMENSIONS[key]}) applies to every WI and can't be N/A")
+            if not _clean(na.group(1)):
+                die(f"{key} is N/A without a reason — write --dim {key}=\"N/A: <why>\"")
+        elif not _clean(text) or _NOT_RUN.match(text):
+            die(f"{key} ({DIMENSIONS[key]}) has no evidence — run it, or leave it out and don't record Verified")
+        out[key] = {"result": "n/a" if na else "run", "evidence": na.group(1) if na else text, "revision": revision}
+    return out
+
+
+def missing_dimensions(data: dict) -> list[str]:
+    done = data.get("dimensions")
+    done = done if isinstance(done, dict) else {}
+    return [f"{k} ({v})" for k, v in DIMENSIONS.items() if k not in done]
+
+
+def open_blocking_findings(spec: Path) -> list[str]:
+    """Blocker and Major findings that are still Open, or Fixed but not yet verified by a rejudge."""
+    p = Path(spec) / "findings.md"
+    if not p.exists():
+        return []
+    out = []
+    for line in p.read_text(encoding="utf-8").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")] if line.startswith("|") else []
+        if len(cells) > 4 and cells[0].startswith("RV-") and cells[1] in ("Blocker", "Major") \
+                and cells[4] in ("Open", "Fixed"):
+            out.append(f"{cells[0]} ({cells[1]}) is {cells[4]}")
+    return out
+
+
+def _load_review(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def record_review(root: Path, wi_id: str, implementer: str, reviewer: str, verdict: str, fixer: str | None,
+                  dims: list[str] | None = None) -> Path:
     cfg = load_cfg(root)
+    head = require_clean_code(root, cfg)
+    p = spec_dir(root, wi_id, cfg) / "review.json"
+    # A rejudge (it names a fixer) keeps the dimensions its fixes didn't touch. A full review starts from nothing.
+    old = _load_review(p) if fixer else {}
+    kept = old.get("dimensions") if not old.get("reopened") else None
     data = {"implementer": implementer, "reviewer": reviewer, "fixer": fixer or None, "verdict": verdict,
-            "revision": require_clean_code(root, cfg), "recorded_at": _now()}
+            "revision": head, "recorded_at": _now(),
+            "dimensions": {**(kept if isinstance(kept, dict) else {}), **parse_dimensions(dims or [], head)}}
     problems = _review_identity_errors(data)
+    if verdict == "Verified":
+        missing = missing_dimensions(data)
+        if missing:
+            problems.append("can't record Verified, review dimensions without a result: " + ", ".join(missing)
+                            + " — run them and pass --dim for each")
+        blocking = open_blocking_findings(p.parent)
+        if blocking:
+            problems.append("can't record Verified with open findings: " + ", ".join(blocking))
     if problems:
         die("; ".join(problems))
-    p = spec_dir(root, wi_id, cfg) / "review.json"
     _write_json(p, data)
     return p
+
+
+def reopen_review(root: Path, wi_id: str, why: str) -> None:
+    """The old verdict no longer counts, although the code is the same; the next record-review replaces it."""
+    p = spec_dir(root, wi_id) / "review.json"
+    data = _load_review(p)
+    if data:
+        data["reopened"] = {"why": why, "at": _now()}
+        _write_json(p, data)
 
 
 def _review_identity_errors(data: dict) -> list[str]:
@@ -292,6 +373,11 @@ def review_errors(root: Path, spec: Path, cfg: dict | None = None) -> list[str]:
     errors = _review_identity_errors(data)
     if data.get("verdict") == "Changes Requested":
         errors.append("review.json verdict is Changes Requested — fix and rejudge first")
+    if data.get("reopened"):
+        errors.append("the review was reopened — review again and record a new verdict")
+    missing = missing_dimensions(data)
+    if missing:
+        errors.append("review.json has no result for " + ", ".join(missing) + " — record the review again")
     p = revision_problem(root, data.get("revision", ""), "review.json", cfg)
     return errors + ([p] if p else [])
 
@@ -676,6 +762,8 @@ def main(argv=None):
 
     p = cmd("record-review", "wi", "implementer", "reviewer"); p.add_argument("--fixer", default="")
     p.add_argument("--verdict", required=True, choices=["Verified", "Changes Requested"])
+    p.add_argument("--dim", action="append", default=[], metavar='R1="<evidence>"',
+                   help='result of one review dimension; "N/A: <why>" where it does not apply')
     p = cmd("record-approval", "wi", "reviewer"); p.add_argument("--notes", default="")
     p.add_argument("--decision", required=True, choices=["approve", "request-changes"])
     p = cmd("record-baseline", "wi"); p.add_argument("--reset", action="store_true"); p.add_argument("--why", default="")
@@ -694,7 +782,7 @@ def main(argv=None):
     wi = resolve_wi(root, a.wi) if hasattr(a, "wi") else ""
 
     if a.cmd == "record-review":
-        p = record_review(root, wi, a.implementer, a.reviewer, a.verdict, a.fixer)
+        p = record_review(root, wi, a.implementer, a.reviewer, a.verdict, a.fixer, a.dim)
         print(f"recorded {p.relative_to(root).as_posix()}: {a.verdict} @{revision_of(root)[:12]}")
     elif a.cmd == "record-approval":
         p = record_approval(root, wi, a.reviewer, a.decision, a.notes)

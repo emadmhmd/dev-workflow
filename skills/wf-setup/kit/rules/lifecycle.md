@@ -6,8 +6,9 @@ Planned ─► Specified ─► In Progress ─► Implemented ─► In Review 
                                                                   │      ▲
                                                                   ▼      │
                                                        Changes Requested ─► Fixed ─(rejudge)┘
-Any state ─► Blocked (reason + blocking WI/issue);  Blocked ─► previous state (--force, logged)
+Any state ─► Blocked (reason + blocking WI/issue);  Blocked ─► previous state
 Human review rejected ─► Changes Requested
+Verified ─► In Review (reopened: the review was incomplete or wrong; needs --why)
 ```
 
 | Status | Set by | Meaning |
@@ -19,7 +20,7 @@ Human review rejected ─► Changes Requested
 | In Review | `wf-wi-review` (start) | Under review |
 | Changes Requested | review / rejudge / human review | Open Blocker or Major findings |
 | Fixed | `wf-wi-fix` | Fixes applied, awaiting rejudge |
-| Verified | review / rejudge | No open Blocker/Major |
+| Verified | review / rejudge | All review dimensions recorded, no open Blocker/Major |
 | Human Approved | `wf-wi-human-review` | The human signed off |
 | Done | `wf-wi-finalize` | **DoD passed**, merged to main, docs updated |
 | Blocked | any | Cannot proceed |
@@ -37,9 +38,19 @@ Human review rejected ─► Changes Requested
 | Verified | `wf-wi-human-review <WI>` |
 | Human Approved | `wf-wi-finalize <WI>` |
 | Done | next WI from `wf-status` |
-| Blocked | resolve blocker, then `wf.py set-status <WI> "<previous>" --force` |
+| Blocked | resolve blocker, then `wf.py set-status <WI> "<previous>"` |
 
-`wf.py set-status` enforces these transitions; `--force` overrides and is logged in History.
+`wf.py set-status` enforces these transitions. `Verified` and `Human Approved` are refused while their
+records are missing or out of date, or a Blocker/Major is open.
+
+**Reopen a review** — `wf.py set-status <WI> "In Review" --by <who> --why "<reason>"`, then `wf-wi-review <WI>`.
+The old verdict stops counting and every dimension runs again.
+
+**Fix Minor findings from `Verified`** — when the user asks for it: `wf.py set-status <WI> "Changes Requested"
+--by <who> --note "<finding IDs>"`, then `wf-wi-fix <WI> --include-minor` and `wf-wi-rejudge <WI>`.
+
+**`--force` belongs to the user.** It skips the checks, so a skill never uses it on its own: say what was
+refused and why, and use it only after the user explicitly agrees. It needs `--why` and is logged in History.
 
 ## Definition of Ready — checked at the end of `wf-wi-plan`
 Checklist: `.wf/checklists/dor.md`. **Dependencies do NOT need to be Done** to specify a WI (CR1):

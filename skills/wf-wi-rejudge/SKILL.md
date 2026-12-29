@@ -2,7 +2,7 @@
 name: wf-wi-rejudge
 description: Step 7 of the dev-workflow. Re-reviews a Fixed Work Item in a fresh context — verifies every fixed or disputed finding, checks the fix diff for regressions, re-runs automated checks and full test suites, records results and any new findings in the same findings.md (Source = Rejudge-N), and decides Verified, Changes Requested, or Blocked after the maximum rounds. Use when the user says "wf-wi-rejudge WI-nn".
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   usage: "wf-wi-rejudge <WI-ID> [--models \"…\"]"
 ---
 
@@ -12,7 +12,7 @@ metadata:
 Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/findings.md`, `.wf/rules/severity.md`,
 `.wf/rules/delegation.md`, `.wf/rules/evidence.md`. Roles: the reviewers relevant to the fixed findings
 (`backend-reviewer`, `frontend-reviewer`, `ui-judge`, `pen-tester`, `tester`) — **fresh context,
-never the fixer**. No new report file: everything goes into `docs/specs/<WI>/findings.md`.
+never the fixer**; this command is the user's request to start them. No new report file: everything goes into `docs/specs/<WI>/findings.md`.
 
 ## Procedure
 1. **Preamble**. Round **N** = number of existing `Rejudge-*` rounds + 1. Max rounds =
@@ -31,8 +31,9 @@ never the fixer**. No new report file: everything goes into `docs/specs/<WI>/fin
    re-run R1 automated checks; re-run R4/R5 only if fixes touched UI and R8 only if they
    touched security surfaces. New issues → `wf.py add-finding` with `"source": "Rejudge-N"`.
 5. **Verdict** (open = `Open` or `Fixed`) — record it with `evidence.py record-review --wi <WI> --implementer "…"
-   --reviewer "<this reviewer>" --fixer "<who fixed>" --verdict "Verified|Changes Requested"` (`Blocked` is
-   recorded as Changes Requested):
+   --reviewer "<this reviewer>" --fixer "<who fixed>" --verdict "Verified|Changes Requested" --dim R1="…" …`
+   with one `--dim` per dimension this round ran (the others keep the review's result; one that was never run
+   must run now). `Blocked` is recorded as Changes Requested:
    - no open Blocker/Major → `Verified`;
    - open Blocker/Major and N < max → `Changes Requested`;
    - open Blocker/Major and N ≥ max → `Blocked`; escalate to the user with a root-cause summary

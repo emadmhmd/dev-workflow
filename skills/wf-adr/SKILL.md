@@ -2,7 +2,7 @@
 name: wf-adr
 description: Records an Architecture Decision Record at any time — allocates the next ADR number, writes it from the template, adds it to the decision log, and records a Project Override when the decision deviates from a fixed document. Use when the user says "wf-adr \"<title>\"" or a hard-to-reverse decision needs recording.
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   usage: "wf-adr \"<title>\" [--status Proposed|Accepted] [--supersedes ADR-nnnn]"
 ---
 
@@ -22,4 +22,7 @@ trade-off — or any deviation from a fixed doc).
 6. If it deviates from a fixed doc (SAD, NFRD, runbook, conventions rules, methodology), add a row to
    § *Project Overrides* in `docs/00-registers/doc-register.md` and set status per the user (deviations
    take effect only when `Accepted`).
-7. Commit `docs(adr): ADR-nnnn <title>`; print the path.
+7. Record who decided: `python .wf/scripts/decisions.py record --wi <WI|PROJECT> --question "<title>"
+   --options "a|b" --chosen "<pick>" --rationale "<why>" --by "<their name>" --human`. Leave out `--human` (and
+   use `--by wf-adr`) only when no person chose.
+8. Commit `docs(adr): ADR-nnnn <title>`; print the path.

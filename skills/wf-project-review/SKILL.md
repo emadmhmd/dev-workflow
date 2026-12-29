@@ -2,7 +2,7 @@
 name: wf-project-review
 description: Step 10 of the dev-workflow. Heavy whole-system review before a release or milestone — full security audit (threat model, OWASP Top-10 + API Top-10, authz matrix of every role × endpoint), performance, accessibility/SEO, architecture, docs currency and a runbook dry-run from a fresh clone — ending in a filled readiness check and a Go / No-Go verdict. Use when the user says "wf-project-review" or asks whether the project is release-ready.
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   usage: "wf-project-review [--scope full|security|perf] [--models \"…\"]"
 ---
 

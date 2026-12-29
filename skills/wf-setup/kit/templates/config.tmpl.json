@@ -1,5 +1,5 @@
 {
-  "kit_version": "1.1.0",
+  "kit_version": "1.2.0",
   "project": { "name": "{{PROJECT_NAME}}", "code": "{{PROJECT_CODE}}" },
   "paths": {
     "client": "client",

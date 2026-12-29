@@ -2,7 +2,7 @@
 name: wf-wi-implement
 description: Step 4 of the dev-workflow. Implements a Specified Work Item test-first — checks that all dependency WIs are Done, has the tester write failing tests from the test cases, then backend/frontend developers make them pass task by task, refactor, add E2E specs, and run the full self-check — committing per task. Use when the user says "wf-wi-implement WI-nn".
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   usage: "wf-wi-implement <WI-ID> [--models \"tester=…,backend-dev=…,frontend-dev=…\"]"
 ---
 

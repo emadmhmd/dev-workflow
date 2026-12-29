@@ -15,6 +15,15 @@ PY = sys.executable
 WI = "WI-02"
 FULL = "WI-02-auth-login"
 
+
+def dims(**changed):
+    """--dim arguments for a complete review of a WI without UI; R6=None leaves R6 out."""
+    done = {f"R{i}": "no findings, evidence/login.png" for i in range(1, 9)}
+    done.update(R4="N/A: no UI surface", R5="N/A: no UI surface")
+    done.update(changed)
+    return [x for k, v in done.items() if v is not None for x in ("--dim", f"{k}={v}")]
+
+
 # A real, tiny test runner: runs test_* functions, writes JUnit XML and coverage.py-style JSON.
 RUNNER = '''
 import ast, importlib.util, json, pathlib, sys, traceback
@@ -165,7 +174,7 @@ class Lifecycle(plugin.Project):
         self.tool("evidence.py", "record-baseline", "--wi", WI)  # short ID on purpose
         self.collect_all()
         self.tool("evidence.py", "record-review", "--wi", WI, "--implementer", "backend-dev@s1",
-                  "--reviewer", "backend-reviewer@s2", "--verdict", "Verified")
+                  "--reviewer", "backend-reviewer@s2", "--verdict", "Verified", *dims())
         self.wf("set-status", WI, "Verified", "--by", "wf-wi-review")
         self.commit("docs: review")
 
@@ -319,6 +328,65 @@ class Lifecycle(plugin.Project):
         self.assertIn("TC-WI02-004 manual evidence is out of date", r.stdout)
         self.assertNotIn("results.json is out of date", r.stdout)
 
+    # ------------------------------------------------------------------ verdicts need evidence (7.39, 7.41)
+
+    def record(self, *args, verdict="Verified", ok=True):
+        return self.tool("evidence.py", "record-review", "--wi", WI, "--implementer", "backend-dev@s1",
+                         "--reviewer", "backend-reviewer@s2", "--verdict", verdict, *args, ok=ok)
+
+    def assertRefused(self, r, *expected):
+        self.assertNotEqual(r.returncode, 0, r.stdout)
+        for e in expected:
+            self.assertIn(e, r.stderr)
+
+    def finding(self, severity):
+        self.write("f.json", json.dumps({"severity": severity, "dimension": "R3", "source": "Review", "title": "x"}))
+        self.wf("add-finding", "--wi", WI, "--json", "f.json")
+        (self.tmp / "f.json").unlink()
+
+    def test_verified_needs_every_dimension(self):
+        self.implement()
+        self.assertRefused(self.record(ok=False), "R1 (automated quality)", "R8 (light security)")
+        self.assertRefused(self.record(*dims(R4=None, R5=None, R6=None), ok=False), "R4", "R5", "R6 (manual-style testing)")
+        for bad in (dims(R6="not run"), dims(R6="skipped: no time"), dims(R6=""), dims(R6="N/A: no time"),
+                    dims(R4="N/A"), dims(R9="x"), [*dims(), "--dim", "R1=again"]):
+            self.assertNotEqual(self.record(*bad, ok=False).returncode, 0, bad)
+        self.assertFalse((self.d / "review.json").exists())
+        self.record(verdict="Changes Requested")  # stopping early is fine, claiming Verified is not
+        self.record(*dims())
+
+    def test_verified_needs_no_open_blocker_or_major(self):
+        self.implement()
+        self.wf("set-status", WI, "In Review", "--by", "t")
+        self.finding("Minor")
+        self.record(*dims())
+        self.finding("Major")
+        self.assertRefused(self.record(*dims(), ok=False), "RV-WI02-002 (Major) is Open")
+        self.assertRefused(self.wf("set-status", WI, "Verified", "--by", "t", ok=False), "RV-WI02-002 (Major) is Open")
+        self.wf("update-finding", "RV-WI02-002", "--status", "Fixed", "--by", "Fix-1")  # claimed, not verified
+        self.assertRefused(self.record(*dims(), ok=False), "is Fixed")
+        self.wf("update-finding", "RV-WI02-002", "--status", "Resolved", "--by", "Rejudge-1")
+        self.wf("set-status", WI, "Verified", "--by", "t")
+
+    def test_rejudge_keeps_untouched_dimensions_but_not_missing_ones(self):
+        self.implement()
+        fixer = ("--fixer", "backend-dev@s3")
+        self.record(*dims(R6=None), verdict="Changes Requested")
+        self.assertRefused(self.record(*fixer, "--dim", "R1=pass", ok=False), "R6 (manual-style testing)")
+        self.record(*fixer, "--dim", "R1=pass", "--dim", "R6=all TCs pass")
+        self.assertRefused(self.record("--dim", "R1=pass", ok=False), "R2")  # a full review reuses nothing
+
+    def test_reopening_a_review(self):
+        self.implement()
+        self.review()
+        self.assertRefused(self.wf("set-status", WI, "In Review", "--by", "t", ok=False), "--why")
+        self.wf("set-status", WI, "In Review", "--by", "t", "--why", "R6 was not run")
+        self.assertIn("[reopened: R6 was not run]", self.plan.read_text(encoding="utf-8"))
+        self.assertRefused(self.wf("set-status", WI, "Verified", "--by", "t", ok=False), "was reopened")
+        self.assertRefused(self.record("--fixer", "backend-dev@s3", "--dim", "R6=pass", ok=False), "R1")
+        self.record(*dims())
+        self.wf("set-status", WI, "Verified", "--by", "t")
+
     # ------------------------------------------------------------------ fix loop, budget, mutation
 
     def test_fix_loop_tamper_rules(self):
@@ -391,7 +459,7 @@ class Lifecycle(plugin.Project):
         self.tool("evidence.py", "record-baseline", "--wi", WI)
         self.wf("update-finding", "RV-WI02-001", "--status", "Resolved", "--by", "Rejudge-1")
         self.tool("evidence.py", "record-review", "--wi", WI, "--implementer", "backend-dev@s1", "--reviewer",
-                  "backend-reviewer@s4", "--fixer", "backend-dev@s3", "--verdict", "Verified")
+                  "backend-reviewer@s4", "--fixer", "backend-dev@s3", "--verdict", "Verified", "--dim", "R1=all suites pass")
         self.wf("set-status", WI, "Verified", "--by", "wf-wi-rejudge")
         self.commit("docs: rejudge")
         self.approve()

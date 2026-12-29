@@ -2,7 +2,7 @@
 name: wf-impl-plan
 description: Step 2 of the dev-workflow. Builds docs/03-product/implementation-plan.md — the single Markdown plan + tracker — by deriving tasks from every FR, ordering them by dependencies and priority, and grouping them into small vertical-slice Work Items (WIs). Supports --replan after scope changes. Use after the FRD/SDD are approved or when the user says "wf-impl-plan".
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   usage: "wf-impl-plan [--replan]"
 ---
 

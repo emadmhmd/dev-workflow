@@ -2,7 +2,7 @@
 name: wf-setup
 description: Step 0 of the dev-workflow. Initialises the spec-driven + test-driven workflow inside a freshly cloned boilerplate repository (copies the .wf kit, creates the docs structure and fixed/variable docs, AGENTS.md/CLAUDE.md, config with run/test commands, smoke check, initial commit). Also upgrades the kit with --upgrade. Use when starting a new project from a boilerplate or when the user says "wf-setup".
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   usage: "wf-setup <project-name> [PROJECT-CODE] [--upgrade]"
 ---
 

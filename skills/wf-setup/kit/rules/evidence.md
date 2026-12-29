@@ -14,9 +14,17 @@ recording; the commands refuse uncommitted changes.
 ## `docs/specs/<WI>/review.json` — independent review (P6)
 ```
 python .wf/scripts/evidence.py record-review --wi <WI> --implementer "backend-dev@<session>" \
-  --reviewer "backend-reviewer@<session>" --verdict "Verified" [--fixer "backend-dev@<session>"]
+  --reviewer "backend-reviewer@<session>" --verdict "Verified" [--fixer "backend-dev@<session>"] \
+  --dim R1="check + collect pass" --dim R2="…" --dim R3="…" --dim R4="N/A: no UI" --dim R5="N/A: no UI" \
+  --dim R6="…" --dim R7="…" --dim R8="…"
 ```
-Rejected when reviewer = implementer, reviewer = fixer, or the verdict is Changes Requested.
+Each `--dim` says what was run and where the evidence is. A dimension that was not run is left out, never
+described as done; `Verified` is refused until all eight have a result and no Blocker/Major is open. Only R4,
+R5 (no UI) and R7 (no E2E suite) can be `N/A: <why>`. A rejudge (`--fixer`) keeps the results of dimensions
+it didn't run again; a full review starts from nothing.
+
+The gate rejects the record when reviewer = implementer, reviewer = fixer, the verdict is Changes Requested, or
+the review was reopened.
 Name who really did the work; the names are the evidence.
 
 ## `docs/specs/<WI>/human-review.md` — human approval (P11)
@@ -73,5 +81,5 @@ python .wf/scripts/evidence.py mutation-run --wi <WI> --command "<fast unit test
 generated files (plus `paths.budget_ignore`) are ignored.
 
 ## Forced overrides
-`set-status --force` skips the gate and is always written into the plan History as `[forced: <reason>]`.
-Give the reason with `--why "<reason>"`.
+`set-status --force` skips the gate, needs `--why "<reason>"` and is written into the plan History as
+`[forced: <reason>]`. Only with the user's explicit agreement (`lifecycle.md`).

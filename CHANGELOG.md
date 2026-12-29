@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 1.2.0 — 2026-12-29
+**Upgrading a project:** run `wf-setup --upgrade`. Finish Work Items between `In Review` and `Human Approved` on
+the old kit first; otherwise review and approve them again, because `review.json` now needs a result per
+dimension. `Done` ones are not affected. `AGENTS.md` is yours, so copy the new rule 12 (`--human`) into it.
+
+- `record-review` takes one `--dim` per review dimension and refuses `Verified` when one is missing or a
+  Blocker/Major is open. `set-status` refuses `Verified` and `Human Approved` without valid records (7.39).
+- Running a skill is the user's request for its sub-agents and local commits; the review roles are never
+  done inline (7.40).
+- A `Verified` WI can be reopened with `--why`; the old verdict then stops counting. `--force` is refused without
+  `--why`, and only the user can ask for it (7.41).
+- The DoR gate refuses a test case level other than `unit`, `integration`, `e2e` or `manual` (7.42).
+- The skills record the human's choices with `--human` and their name (7.44).
+
 ## 1.1.0 — 2026-12-28
 **Upgrading a project:** run `wf-setup --upgrade`. It reports the old and new version and any test pattern
 that matches no file. Work Items between `In Review` and `Human Approved` need their evidence recorded

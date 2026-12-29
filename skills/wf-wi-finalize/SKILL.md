@@ -2,7 +2,7 @@
 name: wf-wi-finalize
 description: Step 9 of the dev-workflow. Closes a Human Approved Work Item — runs the Definition of Done gate, updates SDD/API docs to as-built, registers and CHANGELOG, moves remaining minor findings to the plan backlog, promotes recurring findings into convention Lessons, direct-merges the WI branch into main and marks the WI Done. Use when the user says "wf-wi-finalize WI-nn".
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   usage: "wf-wi-finalize <WI-ID>"
 ---
 

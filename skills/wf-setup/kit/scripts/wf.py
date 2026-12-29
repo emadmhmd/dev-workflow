@@ -15,7 +15,7 @@ Commands
   check [--only a,b]                Run configured project commands (lint, typecheck, tests, build)
   next-id <kind> [--wi W] [--module M] [--cat C] [--count N]
                                     kinds: adr wi fr nfr task ac tc e2e rv pr
-  set-status <WI> <Status> --by <who> [--note txt] [--force]
+  set-status <WI> <Status> --by <who> [--note txt] [--why reason] [--force]
   task-status <TASK-ID> <Status>
   sync <WI>|--all                   Recompute progress, review rounds and open findings in the plan
   scaffold-spec <WI>                Create docs/specs/<WI>/ files from templates (never overwrites)
@@ -72,7 +72,7 @@ TRANSITIONS = {
     "In Review": {"Verified", "Changes Requested", "Blocked"},
     "Changes Requested": {"Fixed", "Specified", "Blocked"},
     "Fixed": {"Verified", "Changes Requested", "Blocked"},
-    "Verified": {"Human Approved", "Changes Requested", "Blocked"},
+    "Verified": {"Human Approved", "Changes Requested", "In Review", "Blocked"},  # In Review = reopened, needs --why
     "Human Approved": {"Done", "Changes Requested", "Blocked"},
     "Done": set(),
     "Blocked": set(),
@@ -86,6 +86,7 @@ TASK_STATUSES = ["Planned", "In Progress", "Done", "Blocked", "Backlog", "Droppe
 FINDING_STATUSES = ["Open", "Fixed", "Resolved", "Won't Fix?", "Won't Fix", "Backlog"]
 OPEN_FINDING = {"Open", "Fixed"}          # block Verified
 PENDING_HUMAN = {"Won't Fix?"}             # decided at human review; blocks DoD
+TC_LEVELS = ("unit", "integration", "e2e", "manual")
 SEVERITIES = ["Blocker", "Major", "Minor", "Nit"]
 SOURCE_RE = re.compile(r"^(Review|Rejudge-\d+|Human|Finalize)$")
 PLACEHOLDER_RE = re.compile(r"\{\{[^}]*\}\}|\bTBD\b|\bTODO\b")
@@ -843,6 +844,10 @@ def cmd_gate(a):
             if sec.lower() not in prd.lower():
                 problems.append(f"prd.md missing section '{sec}'")
         problems += _copy_gaps(prd)
+        for r in _tc_table(read(d / "test-cases.md")):
+            if r.get("tc id") and r.get("level", "").lower() not in TC_LEVELS:
+                problems.append(f"test-cases.md: {r['tc id']} has level '{r.get('level', '')}' — "
+                                f"use one of: {', '.join(TC_LEVELS)}")
         unmet = [x for x in wi.deps if (plan.resolve_dep(x) is None or plan.resolve_dep(x).status not in ("Specified", "In Progress", "Implemented", "In Review", "Changes Requested", "Fixed", "Verified", "Human Approved", "Done"))]
         if unmet and "dependency assumptions" in prd.lower():
             print(f"NOTE dependencies not yet specified: {', '.join(unmet)} — PRD § Dependency assumptions must describe their assumed contracts")
@@ -920,7 +925,22 @@ def cmd_next_id(a):
         print(x)
 
 
+def _status_evidence(wi: WorkItem, new: str) -> list[str]:
+    """What is missing for `Verified` or `Human Approved`. Records are bound to commits, so without git
+    only the findings can be checked (as in the DoD gate)."""
+    d = SPECS / wi.id
+    problems = _ev.open_blocking_findings(d)
+    if _ev.revision_of(ROOT):
+        problems += _ev.review_errors(ROOT, d, CFG)
+        if new == "Human Approved":
+            problems += _ev.approval_problems(ROOT, read(d / "human-review.md"), CFG)
+    return problems
+
+
 def cmd_set_status(a):
+    why = (a.why or "").strip()
+    if a.force and not why:
+        die('--force needs --why "<reason>" (it is written into the plan History)')
     with file_lock(PLAN):
         plan = Plan()
         wi = plan.get(a.wi)
@@ -943,10 +963,15 @@ def cmd_set_status(a):
             unmet = [d for d in wi.deps if (plan.resolve_dep(d) is None or plan.resolve_dep(d).status != "Done")]
             if unmet:
                 die(f"{wi.id}: dependency gate failed — not Done: {', '.join(unmet)}")
+        reopened = cur == "Verified" and new == "In Review"
+        if reopened and not why:
+            die(f'{wi.id}: reopening a review needs --why "<reason>"')
+        if new in ("Verified", "Human Approved") and prev != new and not a.force:
+            missing = _status_evidence(wi, new)
+            if missing:
+                die(f"{wi.id}: set-status {new} refused:\n" + "\n".join(f"FAIL {m}" for m in missing))
         if new in ("Specified", "Done") and not a.force:
             # Evidence-enforced transitions: never trust a status claim without a gate run.
-            # Implemented/Verified/Human Approved stay transition-gated (their evidence lives in
-            # review.json/results.json, checked at DoD and by the rejudge/human-review skills).
             if new == "Specified":
                 r = subprocess.run([sys.executable, str(Path(__file__).parent / "wf.py"), "gate", "dor", wi.id],
                                    cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
@@ -963,9 +988,11 @@ def cmd_set_status(a):
         plan.set_summary(wi, "Status", new)
         plan.parse()
         wi = plan.get(wi.id)
-        note = (a.note or "") + (f" [forced: {a.why or 'no reason given'}]" if a.force else "")
+        note = (a.note or "") + (f" [forced: {why}]" if a.force else f" [reopened: {why}]" if reopened else "")
         plan.add_history(wi, f"{cur} → {new}", a.by, note)
         plan.save()
+    if reopened:
+        _ev.reopen_review(ROOT, wi.id, why)
     print(f"{wi.id}: {cur} → {new}")
 
 
@@ -1572,7 +1599,7 @@ def main(argv=None):
     p = sp.add_parser("gate"); p.add_argument("gate", choices=["dor", "dod"]); p.add_argument("wi"); p.add_argument("--run", action="store_true"); p.add_argument("--raise-findings", action="store_true", help="dod: turn tamper/mutation failures into findings and set Changes Requested"); p.set_defaults(fn=cmd_gate)
     p = sp.add_parser("check"); p.add_argument("--only"); p.add_argument("--quiet", action="store_true"); p.set_defaults(fn=cmd_check)
     p = sp.add_parser("next-id"); p.add_argument("kind"); p.add_argument("--wi"); p.add_argument("--module"); p.add_argument("--cat"); p.add_argument("--count", type=int, default=1); p.set_defaults(fn=cmd_next_id)
-    p = sp.add_parser("set-status"); p.add_argument("wi"); p.add_argument("status"); p.add_argument("--by", required=True); p.add_argument("--note", default=""); p.add_argument("--force", action="store_true"); p.add_argument("--why", default="", help="mandatory reason when --force is used to bypass a gate"); p.set_defaults(fn=cmd_set_status)
+    p = sp.add_parser("set-status"); p.add_argument("wi"); p.add_argument("status"); p.add_argument("--by", required=True); p.add_argument("--note", default=""); p.add_argument("--force", action="store_true"); p.add_argument("--why", default="", help="reason; required with --force and when reopening a Verified WI"); p.set_defaults(fn=cmd_set_status)
     p = sp.add_parser("task-status"); p.add_argument("task"); p.add_argument("status"); p.set_defaults(fn=cmd_task_status)
     p = sp.add_parser("sync"); p.add_argument("wi", nargs="?"); p.add_argument("--all", action="store_true"); p.set_defaults(fn=cmd_sync)
     p = sp.add_parser("scaffold-spec"); p.add_argument("wi"); p.set_defaults(fn=cmd_scaffold_spec)

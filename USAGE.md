@@ -290,7 +290,7 @@ Run from the project root: `python .wf/scripts/wf.py <command>` (use `python3` o
 | `gate dor\|dod <WI> [--run]` | Automated part of Definition of Ready / Done |
 | `check [--only lint,typecheck]` | Run configured lint/typecheck/test/build commands |
 | `next-id <kind> [--wi] [--module] [--cat] [--count]` | Next free ID (adr wi fr nfr task ac tc e2e rv pr) |
-| `set-status <WI> <Status> --by <who> [--note] [--force]` | Change WI status (transition rules + history) |
+| `set-status <WI> <Status> --by <who> [--note] [--why] [--force]` | Change WI status (transition rules + evidence + history). `--force` and reopening a review need `--why` |
 | `task-status <TASK> <Status>` | Change a task status (updates progress) |
 | `sync <WI>\|--all` | Recompute progress, review rounds, open findings |
 | `scaffold-spec <WI>` | Create spec files from templates |
@@ -332,7 +332,7 @@ Run from the project root: `python .wf/scripts/wf.py <command>` (use `python3` o
 | Symptom | Fix |
 |---|---|
 | "Run wf-setup first" | The project has no `.wf/config.json` — run `wf-setup` in the project root. |
-| `transition X → Y not allowed` | You're running a command out of order — `wf-status` shows the right one. `--force` exists for exceptional cases and is logged. |
+| `transition X → Y not allowed` | You're running a command out of order — `wf-status` shows the right one. To reopen a `Verified` WI: `set-status <WI> "In Review" --by <who> --why "<reason>"`. `--force` is the user's decision, needs `--why` and is logged. |
 | `dependency gate failed` | A dependency WI isn't `Done` yet. You can still spec ahead with `wf-wi-plan`. |
 | `openpyxl is required` | `python -m pip install openpyxl` (or use a virtual environment). |
 | Hooks don't run (Windows) | Install Git for Windows (provides `sh`/Bash) and make sure Python ≥ 3.9 is on PATH. ZCode: update the plugin so `hooks/run-hook.cmd` is installed. |

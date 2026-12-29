@@ -2,7 +2,7 @@
 name: wf-wi-plan
 description: Step 3 of the dev-workflow. Specifies one Work Item end to end — context pack, PRD (acceptance criteria, validation, API contract, data, UI states, NFRs, light threat model), tasks and test cases — then checks the Definition of Ready and sets the WI to Specified. WIs can be specified ahead of their dependencies. Use when the user says "wf-wi-plan WI-nn" or wants to spec the next work item.
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   usage: "wf-wi-plan <WI-ID>"
 ---
 
@@ -47,11 +47,12 @@ Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/conventions-for-agents.md`
       options with `docs/01-methodology/compare-approach.md`, present the top 2–3 with tradeoffs to
       the human BEFORE writing the spec around one, and record the outcome:
       `python .wf/scripts/decisions.py record --wi <WI> --question "<the fork>" --options "a|b|c"
-      --chosen <pick> --rationale "<tradeoff in one line>" --by wf-wi-plan [--human]`.
+      --chosen <pick> --rationale "<tradeoff in one line>" --by "<their name>" --human`.
       Then the ADR (assistant rule: the human picks at forks; you document, they decide).
 7. **Test cases** — tester fills `test-cases.md`: positive, negative, edge, boundary, security
    (authz per role, IDOR, injection, rate limit), a11y, UI states; each with ID `TC-WInn-nnn`, linked
-   AC/FR/task, level (unit / integration / e2e / manual), preconditions, steps, data, expected.
+   AC/FR/task, level (exactly `unit`, `integration`, `e2e` or `manual`; the DoR gate refuses others), preconditions, steps,
+   data, expected.
    *Expected* is a specific value or behaviour a test can pin down ("returns 401 with code
    `ACCOUNT_LOCKED`", "total is 107.50"), never just "no error" or "status 200": the mutation check at
    finalize breaks the code on purpose and fails the WI if no test notices. For each limit or comparison
