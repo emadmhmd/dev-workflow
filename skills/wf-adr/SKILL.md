@@ -8,6 +8,11 @@ metadata:
 
 # wf-adr — record a decision
 
+> **Kit check:** this skill belongs to kit 1.2.0. If `.wf/VERSION` differs, tell the user and stop before changing
+> anything: an older project needs `wf-setup --upgrade`, an older plugin needs a plugin update. If a WI is between
+> `In Review` and `Human Approved`, they may finish it first; then use the commands as the project's own `.wf/rules/`
+> describe them.
+
 Read `.wf/rules/docs-policy.md` (ADR bar: hard to reverse, surprising without context, real
 trade-off — or any deviation from a fixed doc).
 
@@ -16,7 +21,8 @@ trade-off — or any deviation from a fixed doc).
 2. `python .wf/scripts/wf.py next-id adr` → `ADR-nnnn`; slug from the title (kebab-case).
 3. Ask only for what is missing (≤ 3 questions): context, decision, alternatives considered.
 4. Write `docs/04-tech-specs/adr/ADR-nnnn-<slug>.md` from `.wf/templates/adr.tmpl.md` — keep it
-   short; include *Considered options* / *Consequences* only when they add value.
+   short; include *Considered options* / *Consequences* only when they add value. Accepting a dependency risk: list
+   each advisory ID with its package and severity, so later reviews can recognise it.
 5. Add a row to `docs/00-registers/decision-log.md`. If it supersedes an ADR, mark the old one
    `Superseded by ADR-nnnn` (both files + log).
 6. If it deviates from a fixed doc (SAD, NFRD, runbook, conventions rules, methodology), add a row to

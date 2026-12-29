@@ -554,6 +554,59 @@ class SetupHelpers(plugin.Project):
         self.assertNotIn("'Login' / loading", out)
         self.assertNotIn("'Login' / success", out)
 
+    def test_upgrade_check(self):
+        def git(*args):
+            r = subprocess.run(["git", "-c", "user.name=QA", "-c", "user.email=qa@example.org", *args], cwd=self.tmp,
+                               capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+        def check():
+            r = subprocess.run([PY, str(plugin.KIT / "scripts/wf.py"), "upgrade-check"], cwd=self.tmp,
+                               capture_output=True, text=True, encoding="utf-8")
+            return r.returncode, r.stdout + r.stderr
+
+        cfg = self.tmp / ".wf/config.json"
+        new = (plugin.KIT / "VERSION").read_text(encoding="utf-8").strip()
+        original = cfg.read_text(encoding="utf-8")
+        cfg.write_text(original.replace(f'"kit_version": "{new}"', '"kit_version": "1.1.0"'), encoding="utf-8")
+        shutil.rmtree(self.tmp / ".wf/scripts")  # an old project doesn't have the new script
+        agents = (plugin.KIT / "templates/agents-md.tmpl.md").read_text(encoding="utf-8")
+        (self.tmp / "AGENTS.md").write_text(agents.replace("add `--human`", "OLD RULE"), encoding="utf-8")
+        git("init", "-b", "main"); git("add", "-A"); git("commit", "-m", "x")
+        code, out = check()
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"kit in this project: 1.1.0; kit to install: {new}", out)
+        self.assertRegex(out, r"(?m)^-.*OLD RULE")
+        self.assertRegex(out, r"(?m)^\+.*add `--human`")
+
+        # the status is only on the WI's own branch
+        git("switch", "-c", "wi/WI-02-auth-login")
+        self.plan.write_text(self.plan.read_text(encoding="utf-8").replace(
+            "**Status:** Planned · **Branch:** wi/WI-02-auth-login", "**Status:** Human Approved · **Branch:** wi/WI-02-auth-login"),
+            encoding="utf-8")
+        git("commit", "-am", "approved")
+        self.assertIn("switch to 'main' first", check()[1])
+        git("switch", "main")
+        code, out = check()
+        self.assertEqual(code, 1)
+        self.assertIn("WAIT WI-02-auth-login is Human Approved", out)
+        self.assertIn("1 reason(s)", out)
+        git("branch", "-D", "wi/WI-02-auth-login")
+
+        cfg.write_text(original.replace(f'"kit_version": "{new}"', '"kit_version": "99.0.0"'), encoding="utf-8")
+        code, out = check()
+        self.assertEqual(code, 1)
+        self.assertIn("uncommitted change", out)
+        self.assertIn("update the plugin instead", out)
+
+    def test_every_skill_names_the_kit_version(self):
+        new = (plugin.KIT / "VERSION").read_text(encoding="utf-8").strip()
+        for f in plugin.ROOT.glob("skills/*/SKILL.md"):
+            text = f.read_text(encoding="utf-8")
+            self.assertIn(f"  version: {new}\n", text, f)
+            if f.parent.name != "wf-setup":
+                self.assertIn(f"belongs to kit {new}.", text, f)
+
     def test_upgrade_config(self):
         p = self.tmp / ".wf/config.json"
         old = {"kit_version": "1.0.0", "project": {"name": "N", "code": "N"}, "commands": {"lint": "mylint"},

@@ -303,6 +303,7 @@ Run from the project root: `python .wf/scripts/wf.py <command>` (use `python3` o
 | `agents --tool claude\|opencode\|copilot\|all` | Export roles as native sub-agents |
 | `vendor --source <skills dir> [--targets agents]` | Copy `wf-*` skills into the project |
 | `githooks install` | Install the tool-agnostic pre-commit hook |
+| `upgrade-check` | Is it safe to upgrade now? Run it from the new kit; changes nothing |
 | `doctor` | Check kit, config and docs for problems |
 
 ---
@@ -313,7 +314,7 @@ Run from the project root: `python .wf/scripts/wf.py <command>` (use `python3` o
 1. Change the plugin, then run the tests: `python -m unittest discover -s tests -v`.
 2. Bump `version` in `.claude-plugin/plugin.json`, `.zcode-plugin/plugin.json`,
    `.claude-plugin/marketplace.json` and `skills/wf-setup/kit/VERSION` (and `kit_version` in
-   `templates/config.tmpl.json`); add a `CHANGELOG.md` entry.
+   `templates/config.tmpl.json`), and in every `SKILL.md` (metadata and the *Kit check* line); add a `CHANGELOG.md` entry.
 3. Commit and push.
 
 **Teammates**
@@ -322,8 +323,10 @@ Run from the project root: `python .wf/scripts/wf.py <command>` (use `python3` o
 - Other tools: `git pull` in the plugin repo, then `python install.py --tool <tool>` again.
 
 **Each project**
+- Upgrade between Work Items, on the main branch with nothing uncommitted. `wf-setup --upgrade` checks this first and
+  tells you when to wait; the skills tell you when the project and the plugin have different versions.
 - Run `wf-setup --upgrade` — refreshes `.wf/` rules, roles, templates, checklists, scripts and the
-  methodology doc, merges new config keys, reports test patterns that match no file, re-vendors skills. Your docs are never touched.
+  methodology doc, merges new config keys, reports test patterns that match no file, re-vendors skills. It shows changes to the kit's sections of `AGENTS.md` and asks before applying them. Your other docs are never touched.
   Commit the result.
 
 ---

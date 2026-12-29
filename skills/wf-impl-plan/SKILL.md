@@ -8,6 +8,11 @@ metadata:
 
 # wf-impl-plan — Step 2: implementation plan (= tracker)
 
+> **Kit check:** this skill belongs to kit 1.2.0. If `.wf/VERSION` differs, tell the user and stop before changing
+> anything: an older project needs `wf-setup --upgrade`, an older plugin needs a plugin update. If a WI is between
+> `In Review` and `Human Approved`, they may finish it first; then use the commands as the project's own `.wf/rules/`
+> describe them.
+
 Read: `.wf/rules/conventions-for-agents.md`, `.wf/rules/id-scheme.md`, `.wf/rules/lifecycle.md`,
 `docs/03-product/frd.md`, `docs/04-tech-specs/sdd.md`, `docs/03-product/project-overview.md` (project
 type and scope).

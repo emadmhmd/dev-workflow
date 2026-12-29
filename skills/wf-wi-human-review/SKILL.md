@@ -8,6 +8,11 @@ metadata:
 
 # wf-wi-human-review — Step 8: human approval (P11)
 
+> **Kit check:** this skill belongs to kit 1.2.0. If `.wf/VERSION` differs, tell the user and stop before changing
+> anything: an older project needs `wf-setup --upgrade`, an older plugin needs a plugin update. If a WI is between
+> `In Review` and `Human Approved`, they may finish it first; then use the commands as the project's own `.wf/rules/`
+> describe them.
+
 **Entry status:** `Verified`. No sub-agents; this skill prepares material for the human and records
 their decision. Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/findings.md`.
 

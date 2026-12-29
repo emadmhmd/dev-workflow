@@ -158,12 +158,21 @@ Follow `.wf/rules/close-out.md` (no WI). Next command: put raw inputs in `docs/0
 then run `wf-project-plan "<Project Name>"`.
 
 ## --upgrade
-Replace `.wf/rules`, `.wf/roles`, `.wf/templates`, `.wf/checklists` and `.wf/scripts` as whole folders, so
-files the kit dropped disappear, and overwrite `.wf/README.md`, `.wf/MCP-SETUP.md`, `.wf/VERSION` and
-`docs/01-methodology/methodology.md` from the kit. Run `python .wf/scripts/wf.py upgrade-config`: it adds
-new keys without changing existing values, prints the old → new version and warns about test patterns that
-match no file. For those, show the user the current and proposed patterns, then run it again with
-`--fix-test-globs`. If it lists WIs whose evidence must be recorded again, tell the user. If
-`quality.coverage_baseline` is null, offer `results.py baseline`. Re-vendor skills
-if `.agents/skills/wf-*` exists. Never touch other docs. Update the
-doc-register row and commit `chore(wf): upgrade kit to <version>`.
+1. **Check first** — from the project root run the script of the kit you are about to install, not the project's:
+   `python "<this skill's folder>/kit/scripts/wf.py" upgrade-check`. It changes nothing. If it prints `WAIT`, stop and
+   show the reasons. Go on only if the user has heard what each one costs and still wants to; never commit, stash or
+   switch branches for them without asking.
+2. **Replace the kit** — `.wf/rules`, `.wf/roles`, `.wf/templates`, `.wf/checklists` and `.wf/scripts` as whole folders,
+   so files the kit dropped disappear, and overwrite `.wf/README.md`, `.wf/MCP-SETUP.md`, `.wf/VERSION` and
+   `docs/01-methodology/methodology.md` from the kit.
+3. **Config** — run `python .wf/scripts/wf.py upgrade-config`: it adds new keys without changing existing values,
+   prints the old → new version and warns about test patterns that match no file. For those, show the user the
+   current and proposed patterns, then run it again with `--fix-test-globs`. If it lists WIs whose evidence must be
+   recorded again, tell the user. If `quality.coverage_baseline` is null, offer `results.py baseline`.
+4. **`AGENTS.md`** — if step 1 showed differences, show them again and ask once whether to apply them. Change only
+   the lines the kit changed and keep the project's own additions. If the user declines, list it as an open item.
+5. **Skills** — re-vendor if `.agents/skills/wf-*` exists. Never touch other docs.
+6. **Finish** — run `python .wf/scripts/wf.py doctor`, update the doc-register row, commit
+   `chore(wf): upgrade kit to <version>` and tell the user that `git revert <sha>` undoes it. WIs already
+   `In Progress` on a branch: merge main into that branch before continuing. Mention the main changes from the
+   plugin's `CHANGELOG.md` in ≤ 5 lines.

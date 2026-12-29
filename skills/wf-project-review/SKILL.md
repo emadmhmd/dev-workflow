@@ -8,6 +8,11 @@ metadata:
 
 # wf-project-review — Step 10: release readiness
 
+> **Kit check:** this skill belongs to kit 1.2.0. If `.wf/VERSION` differs, tell the user and stop before changing
+> anything: an older project needs `wf-setup --upgrade`, an older plugin needs a plugin update. If a WI is between
+> `In Review` and `Human Approved`, they may finish it first; then use the commands as the project's own `.wf/rules/`
+> describe them.
+
 No WI; run on the main branch at a clean commit. Read: `.wf/rules/conventions-for-agents.md`,
 `.wf/rules/delegation.md`, `.wf/rules/severity.md`, `docs/01-methodology/readiness-check.md`.
 Roles (fresh contexts): `pen-tester` (full mode), `backend-reviewer`, `frontend-reviewer`,

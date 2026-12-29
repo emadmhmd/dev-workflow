@@ -8,6 +8,11 @@ metadata:
 
 # wf-tracker — xlsx on demand (D4)
 
+> **Kit check:** this skill belongs to kit 1.2.0. If `.wf/VERSION` differs, tell the user and stop before changing
+> anything: an older project needs `wf-setup --upgrade`, an older plugin needs a plugin update. If a WI is between
+> `In Review` and `Human Approved`, they may finish it first; then use the commands as the project's own `.wf/rules/`
+> describe them.
+
 The Markdown plan is the only source of truth; the xlsx is a generated, read-only view.
 
 1. `python .wf/scripts/wf.py sync --all` then `python .wf/scripts/wf.py validate --quiet`

@@ -29,6 +29,7 @@ Commands
                                     Copy wf-* skills into the project so every teammate/tool has them
   githooks install                  Install a tool-agnostic git pre-commit hook
   placeholders [--update-register]  List unresolved {{...}} in docs; mark those docs Draft in the register
+  upgrade-check                     Before an upgrade, run from the NEW kit: is it safe now, what changes in AGENTS.md
   upgrade-config [--fix-test-globs] Add new config keys after a kit upgrade and report known-bad values
   doctor                            Check the kit/config/docs for problems
 """
@@ -36,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as _dt
+import difflib
 import json
 import os
 import re
@@ -86,6 +88,7 @@ TASK_STATUSES = ["Planned", "In Progress", "Done", "Blocked", "Backlog", "Droppe
 FINDING_STATUSES = ["Open", "Fixed", "Resolved", "Won't Fix?", "Won't Fix", "Backlog"]
 OPEN_FINDING = {"Open", "Fixed"}          # block Verified
 PENDING_HUMAN = {"Won't Fix?"}             # decided at human review; blocks DoD
+IN_REVIEW = ("In Review", "Changes Requested", "Fixed", "Verified", "Human Approved")  # evidence is bound to the kit
 TC_LEVELS = ("unit", "integration", "e2e", "manual")
 SEVERITIES = ["Blocker", "Major", "Minor", "Nit"]
 SOURCE_RE = re.compile(r"^(Review|Rejudge-\d+|Human|Finalize)$")
@@ -1552,6 +1555,88 @@ def _default_globs(paths: dict) -> list[str]:
     return [p for p in pats if any(map(_ev.matcher([p]), files))]
 
 
+def _plan_statuses(text: str) -> dict[str, str]:
+    out, cur = {}, None
+    for line in text.splitlines():
+        m = WI_HEAD_RE.match(line)
+        if m or line.startswith("## "):
+            cur = m.group(1) if m else None
+        elif cur and cur not in out:
+            s = re.search(r"\*\*Status:\*\*\s*([^·]+?)\s*(?:·|$)", line)
+            if s:
+                out[cur] = s.group(1)
+    return out
+
+
+def _reviews_in_flight() -> dict[str, str]:
+    """WI -> status, also from the wi/ branches: main doesn't know a WI's status until it is merged."""
+    here = _plan_statuses(read(PLAN))
+    found = {w: s for w, s in here.items() if s in IN_REVIEW}
+    prefix = (CFG.get("git", {}) or {}).get("branch_prefix") or "wi/"
+    refs = _ev.git(ROOT, "for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes").splitlines()
+    for ref in refs:
+        name = re.sub(r"^refs/(heads|remotes/[^/]+)/", "", ref)
+        wid = name[len(prefix):] if name.startswith(prefix) else ""
+        if not wid or here.get(wid) == "Done":
+            continue
+        text = _ev.git(ROOT, "show", f"{ref}:{PLAN.relative_to(ROOT).as_posix()}")
+        status = _plan_statuses(text).get(wid, "")
+        if status in IN_REVIEW:
+            found[wid] = status
+    return found
+
+
+def _version(s: str) -> tuple:
+    return tuple(int(x) for x in re.findall(r"\d+", s or "")[:3])
+
+
+def _agents_diff() -> list[str]:
+    """The kit's two AGENTS.md sections: what the project has now against what the new kit has."""
+    def section(text, title):
+        m = re.search(rf"(?ms)^## {title}\b.*?(?=^## |\Z)", text)
+        return m.group(0).strip().splitlines() if m else []
+    mine, new, out = read(ROOT / "AGENTS.md"), read(TEMPLATES / "agents-md.tmpl.md"), []
+    for title in ("How we work", "Workflow commands"):
+        out += difflib.unified_diff(section(mine, title), section(new, title), f"AGENTS.md, {title} (project)",
+                                    f"AGENTS.md, {title} (new kit)", lineterm="", n=0)
+    return out
+
+
+def cmd_upgrade_check(a):
+    """Changes nothing. Exit 1 when the upgrade should wait."""
+    if not (ROOT / ".wf" / "config.json").exists():
+        die(".wf/config.json missing — this project has no kit yet, run wf-setup")
+    old, new = CFG.get("kit_version", "?"), read(KIT_DIR / "VERSION").strip()
+    print(f"kit in this project: {old}; kit to install: {new or '?'}")
+    problems = []
+    if KIT_DIR == ROOT / ".wf":
+        problems.append("this is the project's own copy — run upgrade-check from the new kit's scripts folder")
+    elif _version(new) < _version(old):
+        problems.append("the plugin is older than the project — update the plugin instead")
+    elif _version(new) == _version(old):
+        print("NOTE the versions are the same — an upgrade only restores the kit's own files")
+    if _ev.revision_of(ROOT):
+        main, branch = _ev.main_branch(CFG), _ev.git(ROOT, "branch", "--show-current")
+        if branch != main:
+            problems.append(f"on branch '{branch or 'detached HEAD'}' — switch to '{main}' first")
+        dirty = _ev.git(ROOT, "status", "--porcelain").splitlines()
+        if dirty:
+            problems.append(f"{len(dirty)} uncommitted change(s) — commit them first, so the upgrade is one commit "
+                            "you can revert")
+    else:
+        print("NOTE not a git repository — make a copy of .wf/ first, the upgrade can't be undone otherwise")
+    for wid, status in sorted(_reviews_in_flight().items()):
+        problems.append(f"{wid} is {status} — finish it first, or its review and approval must be repeated")
+    diff = _agents_diff()
+    if diff:
+        print("AGENTS.md differs from the new kit (nothing changed yet; - project, + new kit):")
+        print("\n".join(diff))
+    for x in problems:
+        print(f"WAIT {x}")
+    print("upgrade-check: " + (f"{len(problems)} reason(s) to wait" if problems else "safe to upgrade"))
+    sys.exit(1 if problems else 0)
+
+
 def cmd_upgrade_config(a):
     p = ROOT / ".wf" / "config.json"
     if not p.exists():
@@ -1582,7 +1667,7 @@ def cmd_upgrade_config(a):
               if len(dead) == len(globs) else f"NOTE test_globs pattern matches no file yet: {g}")
     _ev._write_json(p, CFG)
     if PLAN.exists():
-        busy = [w.id for w in Plan().items if w.status in ("In Review", "Changes Requested", "Fixed", "Verified", "Human Approved")]
+        busy = [w.id for w in Plan().items if w.status in IN_REVIEW]
         if busy:
             print("NOTE evidence of these WIs must be recorded again with the new kit (review.json, approval, "
                   f"results.json, baseline, mutation): {', '.join(busy)}")
@@ -1612,6 +1697,7 @@ def main(argv=None):
     p = sp.add_parser("vendor"); p.add_argument("--source", required=True); p.add_argument("--targets", default="agents"); p.add_argument("--dest"); p.set_defaults(fn=cmd_vendor)
     p = sp.add_parser("githooks"); p.add_argument("action", choices=["install"]); p.set_defaults(fn=cmd_githooks)
     p = sp.add_parser("placeholders"); p.add_argument("--update-register", action="store_true"); p.set_defaults(fn=cmd_placeholders)
+    p = sp.add_parser("upgrade-check"); p.set_defaults(fn=cmd_upgrade_check)
     p = sp.add_parser("upgrade-config"); p.add_argument("--fix-test-globs", action="store_true"); p.set_defaults(fn=cmd_upgrade_config)
     p = sp.add_parser("doctor"); p.set_defaults(fn=cmd_doctor)
     a = ap.parse_args(argv)

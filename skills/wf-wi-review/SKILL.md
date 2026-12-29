@@ -8,6 +8,11 @@ metadata:
 
 # wf-wi-review — Step 5: multi-dimension review
 
+> **Kit check:** this skill belongs to kit 1.2.0. If `.wf/VERSION` differs, tell the user and stop before changing
+> anything: an older project needs `wf-setup --upgrade`, an older plugin needs a plugin update. If a WI is between
+> `In Review` and `Human Approved`, they may finish it first; then use the commands as the project's own `.wf/rules/`
+> describe them.
+
 **Entry status:** `Implemented` (or `In Review` to resume). After fixes use `wf-wi-rejudge`, not this.
 Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/delegation.md`, `.wf/rules/severity.md`,
 `.wf/rules/findings.md`, `.wf/rules/evidence.md`. Roles (all **fresh context, read-only on source**): `backend-reviewer`,
@@ -33,7 +38,7 @@ Reopened or repeated review → run **every** dimension again; never reuse an ea
 
 | # | Dimension | Who | What |
 |---|---|---|---|
-| R1 | Automated quality | orchestrator | `wf.py check`, `commands.static_analysis`, `commands.dependency_audit`, then `python .wf/scripts/results.py collect --wi <WI>` (runs all suites + coverage and records them) and `results.py validate --wi <WI>`. Each failure = finding (build/test failure → Blocker). |
+| R1 | Automated quality | orchestrator | `wf.py check`, `commands.static_analysis`, `commands.dependency_audit`, then `python .wf/scripts/results.py collect --wi <WI>` (runs all suites + coverage and records them) and `results.py validate --wi <WI>`. Each failure = finding (build/test failure → Blocker). Exception: a dependency advisory that an `Accepted` ADR already covers (same advisory, same package, severity not higher) → name the ADR in the R1 result, no finding. Any other advisory is a finding. |
 | R2 | Spec conformance | BE + FE reviewer | Every AC met; API matches contract; traceability (`wf.py trace <WI> --code`); scope creep. |
 | R3 | Code quality | BE + FE reviewer | Conventions (+ Lessons), SAD boundaries, naming, duplication, error handling, logging, test quality, smell baseline. |
 | R4 | UI/UX | ui-judge | Design-direction fidelity, hierarchy, spacing, typography, states, responsiveness, copy; trivial polish allowed (logged). |

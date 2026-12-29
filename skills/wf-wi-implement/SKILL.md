@@ -8,6 +8,11 @@ metadata:
 
 # wf-wi-implement — Step 4: TDD implementation
 
+> **Kit check:** this skill belongs to kit 1.2.0. If `.wf/VERSION` differs, tell the user and stop before changing
+> anything: an older project needs `wf-setup --upgrade`, an older plugin needs a plugin update. If a WI is between
+> `In Review` and `Human Approved`, they may finish it first; then use the commands as the project's own `.wf/rules/`
+> describe them.
+
 **Entry status:** `Specified` (or `In Progress` to resume).
 Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/delegation.md`,
 `.wf/rules/conventions-for-agents.md`. Roles: `tester`, `backend-dev`, `frontend-dev`.

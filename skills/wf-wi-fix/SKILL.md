@@ -8,6 +8,11 @@ metadata:
 
 # wf-wi-fix — Step 6: fix findings
 
+> **Kit check:** this skill belongs to kit 1.2.0. If `.wf/VERSION` differs, tell the user and stop before changing
+> anything: an older project needs `wf-setup --upgrade`, an older plugin needs a plugin update. If a WI is between
+> `In Review` and `Human Approved`, they may finish it first; then use the commands as the project's own `.wf/rules/`
+> describe them.
+
 **Entry status:** `Changes Requested`.
 Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/findings.md`, `.wf/rules/severity.md`,
 `.wf/rules/delegation.md`. Roles: `backend-dev`, `frontend-dev`, `tester`.

@@ -8,6 +8,11 @@ metadata:
 
 # wf-project-plan — Step 1: product + technical planning
 
+> **Kit check:** this skill belongs to kit 1.2.0. If `.wf/VERSION` differs, tell the user and stop before changing
+> anything: an older project needs `wf-setup --upgrade`, an older plugin needs a plugin update. If a WI is between
+> `In Review` and `Human Approved`, they may finish it first; then use the commands as the project's own `.wf/rules/`
+> describe them.
+
 Read first: `.wf/rules/conventions-for-agents.md`, `.wf/rules/id-scheme.md`,
 `.wf/rules/docs-policy.md`. Roles used: `doc-writer` (writing) — see `.wf/rules/delegation.md`
 (mission setup: `python .wf/scripts/wf.py mission start wf-project-plan --models "..."`).
