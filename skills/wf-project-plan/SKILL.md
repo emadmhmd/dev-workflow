@@ -2,11 +2,16 @@
 name: wf-project-plan
 description: Step 1 of the dev-workflow. Turns the raw inputs in docs/02-brainstorm into the project's product and technical plan — Project Overview, FRD (FRs with IDs and MoSCoW, roles matrix, attribute validation catalogue, glossary), SDD (ERD, flows, state machines) and Design Direction — through a relentless, batched questionnaire. Use after wf-setup or when the user says "wf-project-plan".
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   usage: "wf-project-plan \"<Project Name>\""
 ---
 
 # wf-project-plan — Step 1: product + technical planning
+
+> **Kit check:** this skill belongs to kit 1.2.0. If `.wf/VERSION` differs, tell the user and stop before changing
+> anything: an older project needs `wf-setup --upgrade`, an older plugin needs a plugin update. If a WI is between
+> `In Review` and `Human Approved`, they may finish it first; then use the commands as the project's own `.wf/rules/`
+> describe them.
 
 Read first: `.wf/rules/conventions-for-agents.md`, `.wf/rules/id-scheme.md`,
 `.wf/rules/docs-policy.md`. Roles used: `doc-writer` (writing) — see `.wf/rules/delegation.md`

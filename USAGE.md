@@ -228,7 +228,8 @@ Per Work Item
   (fresh session) wf-wi-review WI-03                           → Verified | Changes Requested
   wf-wi-fix WI-03                                              → Fixed
   (fresh session) wf-wi-rejudge WI-03                          → Verified | Changes Requested | Blocked (after max rounds)
-  wf-wi-human-review WI-03          you approve or request changes → Human Approved
+  wf-wi-human-review WI-03          prepares human-review.md; fill it in and save
+  wf-wi-human-review WI-03 --done   checks and records what you wrote → Human Approved | Changes Requested
   wf-wi-finalize WI-03              DoD, docs, lessons, direct merge → Done
 
 Any time
@@ -267,7 +268,7 @@ Where things land:
 | `wf-wi-review` | Implemented / In Review | `<WI> [--models …]` | findings.md; `Verified` or `Changes Requested` |
 | `wf-wi-fix` | Changes Requested | `<WI> [--include-minor] [--models …]` | Fixes; `Fixed` |
 | `wf-wi-rejudge` | Fixed | `<WI> [--models …]` | Verification in findings.md; `Verified` / `Changes Requested` / `Blocked` |
-| `wf-wi-human-review` | Verified | `<WI>` | Review pack + your verdict; `Human Approved` or `Changes Requested` |
+| `wf-wi-human-review` | Verified | `<WI> [--done]` | Review pack + your verdict; `Human Approved` or `Changes Requested` |
 | `wf-wi-finalize` | Human Approved | `<WI>` | DoD, docs, lessons, merge; `Done` |
 | `wf-project-review` | — | `[--scope full\|security\|perf] [--models …]` | Release report; Go / No-Go |
 | `wf-status` | — | `[WI]` | Status and next command (read-only) |
@@ -290,7 +291,7 @@ Run from the project root: `python .wf/scripts/wf.py <command>` (use `python3` o
 | `gate dor\|dod <WI> [--run]` | Automated part of Definition of Ready / Done |
 | `check [--only lint,typecheck]` | Run configured lint/typecheck/test/build commands |
 | `next-id <kind> [--wi] [--module] [--cat] [--count]` | Next free ID (adr wi fr nfr task ac tc e2e rv pr) |
-| `set-status <WI> <Status> --by <who> [--note] [--force]` | Change WI status (transition rules + history) |
+| `set-status <WI> <Status> --by <who> [--note] [--why] [--force]` | Change WI status (transition rules + evidence + history). `--force` and reopening a review need `--why` |
 | `task-status <TASK> <Status>` | Change a task status (updates progress) |
 | `sync <WI>\|--all` | Recompute progress, review rounds, open findings |
 | `scaffold-spec <WI>` | Create spec files from templates |
@@ -302,6 +303,7 @@ Run from the project root: `python .wf/scripts/wf.py <command>` (use `python3` o
 | `agents --tool claude\|opencode\|copilot\|all` | Export roles as native sub-agents |
 | `vendor --source <skills dir> [--targets agents]` | Copy `wf-*` skills into the project |
 | `githooks install` | Install the tool-agnostic pre-commit hook |
+| `upgrade-check` | Is it safe to upgrade now? Run it from the new kit; changes nothing |
 | `doctor` | Check kit, config and docs for problems |
 
 ---
@@ -312,7 +314,7 @@ Run from the project root: `python .wf/scripts/wf.py <command>` (use `python3` o
 1. Change the plugin, then run the tests: `python -m unittest discover -s tests -v`.
 2. Bump `version` in `.claude-plugin/plugin.json`, `.zcode-plugin/plugin.json`,
    `.claude-plugin/marketplace.json` and `skills/wf-setup/kit/VERSION` (and `kit_version` in
-   `templates/config.tmpl.json`); add a `CHANGELOG.md` entry.
+   `templates/config.tmpl.json`), and in every `SKILL.md` (metadata and the *Kit check* line); add a `CHANGELOG.md` entry.
 3. Commit and push.
 
 **Teammates**
@@ -321,8 +323,10 @@ Run from the project root: `python .wf/scripts/wf.py <command>` (use `python3` o
 - Other tools: `git pull` in the plugin repo, then `python install.py --tool <tool>` again.
 
 **Each project**
+- Upgrade between Work Items, on the main branch with nothing uncommitted. `wf-setup --upgrade` checks this first and
+  tells you when to wait; the skills tell you when the project and the plugin have different versions.
 - Run `wf-setup --upgrade` — refreshes `.wf/` rules, roles, templates, checklists, scripts and the
-  methodology doc, merges new config keys, reports test patterns that match no file, re-vendors skills. Your docs are never touched.
+  methodology doc, merges new config keys, reports test patterns that match no file, re-vendors skills. It shows changes to the kit's sections of `AGENTS.md` and asks before applying them. Your other docs are never touched.
   Commit the result.
 
 ---
@@ -332,7 +336,7 @@ Run from the project root: `python .wf/scripts/wf.py <command>` (use `python3` o
 | Symptom | Fix |
 |---|---|
 | "Run wf-setup first" | The project has no `.wf/config.json` — run `wf-setup` in the project root. |
-| `transition X → Y not allowed` | You're running a command out of order — `wf-status` shows the right one. `--force` exists for exceptional cases and is logged. |
+| `transition X → Y not allowed` | You're running a command out of order — `wf-status` shows the right one. To reopen a `Verified` WI: `set-status <WI> "In Review" --by <who> --why "<reason>"`. `--force` is the user's decision, needs `--why` and is logged. |
 | `dependency gate failed` | A dependency WI isn't `Done` yet. You can still spec ahead with `wf-wi-plan`. |
 | `openpyxl is required` | `python -m pip install openpyxl` (or use a virtual environment). |
 | Hooks don't run (Windows) | Install Git for Windows (provides `sh`/Bash) and make sure Python ≥ 3.9 is on PATH. ZCode: update the plugin so `hooks/run-hook.cmd` is installed. |

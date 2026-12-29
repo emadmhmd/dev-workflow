@@ -12,6 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_plugin as plugin  # noqa: E402
 
 
+DIMS = {f"R{i}": {"result": "run", "evidence": "checked"} for i in range(1, 9)}
+
+
 class EvidenceGates(plugin.Project):
     def setUp(self):
         super().setUp()
@@ -43,10 +46,11 @@ class EvidenceGates(plugin.Project):
         for i in (1, 2):
             self.wf("task-status", f"WI-02.T0{i}", "Done")
         (d / "human-review.md").write_text(
-            f"## 8. Verdict\n- **Decision:** Approve\n- **Reviewer:** Jane\n- **Date:** 2026-01-01\n"
+            f"## 8. Comprehension\n- **Q-WI02-1:** why?\n  - *A:* one mechanism\n"
+            f"## 9. Verdict\n- **Decision:** Approve\n- **Reviewer:** Jane\n- **Date:** 2026-01-01\n"
             f"- **Revision:** {self.sha}\n", encoding="utf-8")
         (d / "review.json").write_text(json.dumps(dict(
-            implementer="dev", reviewer="qa", verdict="Verified", revision=self.sha)), encoding="utf-8")
+            implementer="dev", reviewer="qa", verdict="Verified", revision=self.sha, dimensions=DIMS)), encoding="utf-8")
         (d / "results.json").write_text(json.dumps(dict(
             revision=self.sha, coverage={"overall": 84.2}, manual_evidence={
                 "TC-WI02-001": dict(result="pass", expected="x", actual="x", timestamp="2026-01-01T10:00:00", artifact="evidence/1.png"),
@@ -56,27 +60,31 @@ class EvidenceGates(plugin.Project):
 
     _CHAIN = ("Specified", "In Progress", "Implemented", "In Review", "Verified", "Human Approved")
 
-    def _walk(self):
-        for s in self._CHAIN:
+    def _walk(self, to="Human Approved"):
+        for s in self._CHAIN[:self._CHAIN.index(to) + 1]:
             self.wf("set-status", "WI-02", s, "--by", "auto")
+
+    def _refused(self, status, *expected):
+        r = self.wf("set-status", "WI-02", status, "--by", "auto", ok=False)
+        self.assertNotEqual(r.returncode, 0, r.stdout)
+        for e in expected:
+            self.assertIn(e, r.stderr)
 
     def test_fake_approval_rejected(self):
         # GAP-01: the unedited template ships "Approve | Request changes" and placeholders
         d = self._full_spec()
         template = (plugin.KIT / "templates" / "human-review.tmpl.md").read_text(encoding="utf-8")
         (d / "human-review.md").write_text(template, encoding="utf-8")
-        self._walk()
-        r = self.wf("set-status", "WI-02", "Done", "--by", "auto", ok=False)
-        self.assertNotEqual(r.returncode, 0)  # Done requires real, revision-bound evidence
-        self.assertIn("Approve", r.stderr + r.stdout)
+        self._walk("Verified")
+        self._refused("Human Approved", "no single, explicit 'Decision: Approve'")
+        (d / "human-review.md").unlink()
+        self._refused("Human Approved", "missing human-review.md")
 
     def test_no_review_record_rejected(self):
         d = self._full_spec()
         (d / "review.json").unlink()
-        self._walk()
-        r = self.wf("set-status", "WI-02", "Done", "--by", "auto", ok=False)
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn("review.json", r.stderr + r.stdout)
+        self._walk("In Review")
+        self._refused("Verified", "missing review.json")
 
     def test_forced_done_is_logged(self):
         self._full_spec()
@@ -98,18 +106,20 @@ class EvidenceGates(plugin.Project):
     def test_forced_transition_requires_reason(self):
         # GAP-07: overrides must be audible in history
         self.wf("set-status", "WI-02", "Blocked", "--by", "t", "--note", "dep")
-        r = self.wf("set-status", "WI-02", "Specified", "--by", "t", "--force", ok=True)
-        text = self.plan.read_text(encoding="utf-8")
-        self.assertIn("forced", text)  # logged with reason (defaults to 'no reason given')
+        for why in ([], ["--why", " "]):
+            r = self.wf("set-status", "WI-02", "Specified", "--by", "t", "--force", *why, ok=False)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("--why", r.stderr)
+        self.assertNotIn("forced", self.plan.read_text(encoding="utf-8"))
+        self.wf("set-status", "WI-02", "Specified", "--by", "t", "--force", "--why", "demo")
+        self.assertIn("[forced: demo]", self.plan.read_text(encoding="utf-8"))
 
     def test_reviewer_same_as_implementer_rejected(self):
         d = self._full_spec()
         (d / "review.json").write_text(json.dumps(dict(
             implementer="same", reviewer="same", verdict="Verified", revision=self.sha)), encoding="utf-8")
-        self._walk()
-        r = self.wf("set-status", "WI-02", "Done", "--by", "auto", ok=False)
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn("separation of duties", r.stderr + r.stdout)
+        self._walk("In Review")
+        self._refused("Verified", "separation of duties")
 
     def test_approval_invalidation_after_code_change(self):
         # GAP-29: approve commit A, modify the tree → Done must fail
@@ -119,6 +129,16 @@ class EvidenceGates(plugin.Project):
         r = self.wf("set-status", "WI-02", "Done", "--by", "auto", ok=False)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("uncommitted changes", r.stderr + r.stdout)
+
+    def test_dor_refuses_unknown_test_level(self):
+        d = self._full_spec()
+        p = d / "test-cases.md"
+        text = p.read_text(encoding="utf-8")
+        for bad in ("M", ""):
+            p.write_text(text.replace("| positive | manual |", f"| positive | {bad} |"), encoding="utf-8")
+            self._refused("Specified", f"TC-WI02-001 has level '{bad}'", "unit, integration, e2e, manual")
+        p.write_text(text.replace("| positive | manual |", "| positive | Manual |"), encoding="utf-8")
+        self.wf("set-status", "WI-02", "Specified", "--by", "auto")
 
     def test_full_evidence_reaches_done(self):
         # Happy path: complete evidence at the exact candidate revision → Done succeeds
@@ -131,7 +151,7 @@ class EvidenceGates(plugin.Project):
         sha2 = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=self.tmp, text=True).strip()
         # regenerate evidence bound to the candidate revision (uncommitted — allowed)
         (d / "review.json").write_text(json.dumps(dict(
-            implementer="dev", reviewer="qa", verdict="Verified", revision=sha2)), encoding="utf-8")
+            implementer="dev", reviewer="qa", verdict="Verified", revision=sha2, dimensions=DIMS)), encoding="utf-8")
         (d / "human-review.md").write_text(
             f"## 8. Comprehension\n- **Q-WI02-1:** why?\n  - *A:* one mechanism\n"
             f"## 9. Verdict\n- **Decision:** Approve\n- **Reviewer:** Jane\n- **Date:** 2026-01-01\n"

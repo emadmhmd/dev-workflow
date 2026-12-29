@@ -49,7 +49,8 @@ This project uses the **dev-workflow** (kit in `.wf/`, methodology in
     instead of engineering. Each skill ENDS by *suggesting* the next command — it does not run it.
 12. **Decisions leave a why.** Any non-obvious choice made on the human's behalf is recorded:
     `python .wf/scripts/decisions.py record --wi <WI> --question "<q>" --options "a|b" --chosen <c>
-    --rationale "<why>" --by <skill>`. Run `wf-status` to see the brief: what was decided, and
+    --rationale "<why>" --by <skill>`. When the **human** made the choice, also in answer to your question,
+    add `--human` and put their name in `--by`. Run `wf-status` to see the brief: what was decided, and
     which agent-made decisions NEEDS YOU. The workflow assists; it does not replace.
 
 ## Workflow commands
@@ -67,7 +68,7 @@ Commands are Agent Skills named `wf-*`. If your tool supports skills they are in
 | 5 | `wf-wi-review <WI>` | Multi-dimension review → findings.md |
 | 6 | `wf-wi-fix <WI>` | Fix open findings |
 | 7 | `wf-wi-rejudge <WI>` | Verify fixes (same findings.md) |
-| 8 | `wf-wi-human-review <WI>` | Human approval |
+| 8 | `wf-wi-human-review <WI>` | Human review pack; add `--done` after filling it in |
 | 9 | `wf-wi-finalize <WI>` | DoD, merge, docs, lessons |
 | 10 | `wf-project-review` | Release audit, Go / No-Go |
 | – | `wf-status`, `wf-adr`, `wf-tracker` | Status, decision record, xlsx tracker on demand |

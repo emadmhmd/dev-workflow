@@ -1,5 +1,8 @@
 # Human Review — {{WI_ID}} — {{TITLE}}
 > Prepared: {{DATE}} · Branch: wi/{{WI_ID}} · Review rounds: {{N}}
+>
+> **For the reviewer:** fill in § 6 (your decisions), § 8 (your answers) and § 9 (decision, name, notes), save,
+> then run `wf-wi-human-review {{WI_ID}} --done`.
 
 ## 1. What was built
 {{One paragraph.}}
@@ -41,7 +44,7 @@
   - *A:*
 
 ## 9. Verdict
-<!-- filled by `evidence.py record-approval`; don't type the revision by hand -->
+<!-- Decision: write Approve or Request changes. Date and Revision are filled in when it is recorded. -->
 - **Decision:** Pending
 - **Reviewer:** {{name}}
 - **Date:** {{date}}

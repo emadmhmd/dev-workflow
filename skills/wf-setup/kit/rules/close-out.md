@@ -19,7 +19,8 @@ Run every step; write "none" in the summary for steps with nothing to do.
    `python .wf/scripts/wf.py validate`.
    The xlsx tracker is NOT regenerated automatically — the user runs `wf-tracker` on demand.
 5. **Commit.** If git is available, commit the run's docs/code with a Conventional Commit that
-   carries the WI/task ID, e.g. `docs(wf): specify WI-03 [WI-03]`. Never push unless the user asks.
+   carries the WI/task ID, e.g. `docs(wf): specify WI-03 [WI-03]`. Running the skill is the user's request for
+   these local commits: make them without asking, evidence files included. Never push unless the user asks.
 6. **End mission.** `python .wf/scripts/wf.py mission end`.
 7. **Summary.** Print ≤ 12 lines: what changed (files), status before → after, open findings
    (B/M/m), ADRs created, anything skipped and why, and the **next recommended command**.

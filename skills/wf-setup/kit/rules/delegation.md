@@ -14,6 +14,11 @@ tool-agnostically, in `.wf/roles/<role>.md`:
 | ui-judge | `roles/ui-judge.md` | findings + trivial logged CSS/copy polish |
 | pen-tester | `roles/pen-tester.md` | findings + local test scripts (read-only on source) |
 
+## The command is the request
+Running a `wf-*` skill **is** the user's explicit request to start the roles that skill names. Don't ask again,
+and don't do a role's work yourself because "the user didn't ask for sub-agents". If a review role can't be
+started, stop and say so (point 3 below); never review inline instead.
+
 ## How to delegate, by platform
 1. **Native sub-agents available** (Claude Code, OpenCode, Copilot custom agents, …):
    spawn the role's sub-agent. In the Claude Code plugin the agents are named after the role

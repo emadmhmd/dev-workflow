@@ -2,11 +2,16 @@
 name: wf-project-review
 description: Step 10 of the dev-workflow. Heavy whole-system review before a release or milestone — full security audit (threat model, OWASP Top-10 + API Top-10, authz matrix of every role × endpoint), performance, accessibility/SEO, architecture, docs currency and a runbook dry-run from a fresh clone — ending in a filled readiness check and a Go / No-Go verdict. Use when the user says "wf-project-review" or asks whether the project is release-ready.
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   usage: "wf-project-review [--scope full|security|perf] [--models \"…\"]"
 ---
 
 # wf-project-review — Step 10: release readiness
+
+> **Kit check:** this skill belongs to kit 1.2.0. If `.wf/VERSION` differs, tell the user and stop before changing
+> anything: an older project needs `wf-setup --upgrade`, an older plugin needs a plugin update. If a WI is between
+> `In Review` and `Human Approved`, they may finish it first; then use the commands as the project's own `.wf/rules/`
+> describe them.
 
 No WI; run on the main branch at a clean commit. Read: `.wf/rules/conventions-for-agents.md`,
 `.wf/rules/delegation.md`, `.wf/rules/severity.md`, `docs/01-methodology/readiness-check.md`.

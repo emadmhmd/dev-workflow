@@ -15,6 +15,15 @@ PY = sys.executable
 WI = "WI-02"
 FULL = "WI-02-auth-login"
 
+
+def dims(**changed):
+    """--dim arguments for a complete review of a WI without UI; R6=None leaves R6 out."""
+    done = {f"R{i}": "no findings, evidence/login.png" for i in range(1, 9)}
+    done.update(R4="N/A: no UI surface", R5="N/A: no UI surface")
+    done.update(changed)
+    return [x for k, v in done.items() if v is not None for x in ("--dim", f"{k}={v}")]
+
+
 # A real, tiny test runner: runs test_* functions, writes JUnit XML and coverage.py-style JSON.
 RUNNER = '''
 import ast, importlib.util, json, pathlib, sys, traceback
@@ -165,7 +174,7 @@ class Lifecycle(plugin.Project):
         self.tool("evidence.py", "record-baseline", "--wi", WI)  # short ID on purpose
         self.collect_all()
         self.tool("evidence.py", "record-review", "--wi", WI, "--implementer", "backend-dev@s1",
-                  "--reviewer", "backend-reviewer@s2", "--verdict", "Verified")
+                  "--reviewer", "backend-reviewer@s2", "--verdict", "Verified", *dims())
         self.wf("set-status", WI, "Verified", "--by", "wf-wi-review")
         self.commit("docs: review")
 
@@ -319,6 +328,103 @@ class Lifecycle(plugin.Project):
         self.assertIn("TC-WI02-004 manual evidence is out of date", r.stdout)
         self.assertNotIn("results.json is out of date", r.stdout)
 
+    # ------------------------------------------------------------------ verdicts need evidence (7.39, 7.41)
+
+    def record(self, *args, verdict="Verified", ok=True):
+        return self.tool("evidence.py", "record-review", "--wi", WI, "--implementer", "backend-dev@s1",
+                         "--reviewer", "backend-reviewer@s2", "--verdict", verdict, *args, ok=ok)
+
+    def assertRefused(self, r, *expected):
+        self.assertNotEqual(r.returncode, 0, r.stdout)
+        for e in expected:
+            self.assertIn(e, r.stderr)
+
+    def finding(self, severity):
+        self.write("f.json", json.dumps({"severity": severity, "dimension": "R3", "source": "Review", "title": "x"}))
+        self.wf("add-finding", "--wi", WI, "--json", "f.json")
+        (self.tmp / "f.json").unlink()
+
+    def test_verified_needs_every_dimension(self):
+        self.implement()
+        self.assertRefused(self.record(ok=False), "R1 (automated quality)", "R8 (light security)")
+        self.assertRefused(self.record(*dims(R4=None, R5=None, R6=None), ok=False), "R4", "R5", "R6 (manual-style testing)")
+        for bad in (dims(R6="not run"), dims(R6="skipped: no time"), dims(R6=""), dims(R6="N/A: no time"),
+                    dims(R4="N/A"), dims(R9="x"), [*dims(), "--dim", "R1=again"]):
+            self.assertNotEqual(self.record(*bad, ok=False).returncode, 0, bad)
+        self.assertFalse((self.d / "review.json").exists())
+        self.record(verdict="Changes Requested")  # stopping early is fine, claiming Verified is not
+        self.record(*dims())
+
+    def test_verified_needs_no_open_blocker_or_major(self):
+        self.implement()
+        self.wf("set-status", WI, "In Review", "--by", "t")
+        self.finding("Minor")
+        self.record(*dims())
+        self.finding("Major")
+        self.assertRefused(self.record(*dims(), ok=False), "RV-WI02-002 (Major) is Open")
+        self.assertRefused(self.wf("set-status", WI, "Verified", "--by", "t", ok=False), "RV-WI02-002 (Major) is Open")
+        self.wf("update-finding", "RV-WI02-002", "--status", "Fixed", "--by", "Fix-1")  # claimed, not verified
+        self.assertRefused(self.record(*dims(), ok=False), "is Fixed")
+        self.wf("update-finding", "RV-WI02-002", "--status", "Resolved", "--by", "Rejudge-1")
+        self.wf("set-status", WI, "Verified", "--by", "t")
+
+    def test_rejudge_keeps_untouched_dimensions_but_not_missing_ones(self):
+        self.implement()
+        fixer = ("--fixer", "backend-dev@s3")
+        self.record(*dims(R6=None), verdict="Changes Requested")
+        self.assertRefused(self.record(*fixer, "--dim", "R1=pass", ok=False), "R6 (manual-style testing)")
+        self.record(*fixer, "--dim", "R1=pass", "--dim", "R6=all TCs pass")
+        self.assertRefused(self.record("--dim", "R1=pass", ok=False), "R2")  # a full review reuses nothing
+
+    def test_reopening_a_review(self):
+        self.implement()
+        self.review()
+        self.assertRefused(self.wf("set-status", WI, "In Review", "--by", "t", ok=False), "--why")
+        self.wf("set-status", WI, "In Review", "--by", "t", "--why", "R6 was not run")
+        self.assertIn("[reopened: R6 was not run]", self.plan.read_text(encoding="utf-8"))
+        self.assertRefused(self.wf("set-status", WI, "Verified", "--by", "t", ok=False), "was reopened")
+        self.assertRefused(self.record("--fixer", "backend-dev@s3", "--dim", "R6=pass", ok=False), "R1")
+        self.record(*dims())
+        self.wf("set-status", WI, "Verified", "--by", "t")
+
+    # ------------------------------------------------------------------ wf-wi-human-review --done (7.46)
+
+    def test_check_approval_lists_every_gap_and_records_nothing(self):
+        self.implement()
+        self.review()
+        check = ("check-approval", "--wi", WI)
+        self.assertIn("without --done first", self.tool("evidence.py", *check, ok=False).stderr)
+        self.fill_pack(answer="")
+        self.finding("Minor")
+        self.wf("update-finding", "RV-WI02-001", "--status", "Won't Fix?", "--by", "Fix-1")
+        p = self.d / "human-review.md"
+        before = p.read_text(encoding="utf-8")
+        r = self.tool("evidence.py", *check, ok=False)
+        self.assertEqual(r.returncode, 1)
+        for x in ("Decision is 'Pending'", "Reviewer is empty", "Q-WI02-1 not answered", "Q-WI02-3 not answered",
+                  "RV-WI02-001: write approve or reject"):
+            self.assertIn(x, r.stdout)
+        self.assertEqual(p.read_text(encoding="utf-8"), before)
+
+        self.fill_pack()
+        text = p.read_text(encoding="utf-8").replace("**Reviewer:** {{name}}", "**Reviewer:** Emad")
+        head = "| Finding | Reason given | Your decision (approve / reject) |\n|---|---|---|\n"
+        self.assertIn(head, text)
+        text = text.replace(head, head + "| RV-WI02-001 | later | approve |\n")
+        p.write_text(text.replace("Decision:** Pending", "Decision:** Approve"), encoding="utf-8")
+        r = self.tool("evidence.py", *check)
+        self.assertIn("decision: approve", r.stdout)
+        self.assertIn("reviewer: Emad", r.stdout)
+
+        for typed in ("Request changes", "Change Requests", "changes requested"):
+            p.write_text(text.replace("Decision:** Pending", f"Decision:** {typed}"), encoding="utf-8")
+            r = self.tool("evidence.py", *check, ok=False)
+            self.assertIn("decision: request-changes", r.stdout)
+            self.assertIn("Notes is empty", r.stdout)
+        p.write_text(p.read_text(encoding="utf-8").replace("**Notes:**", "**Notes:** fix the label\n  and the colour"),
+                     encoding="utf-8")
+        self.assertIn("notes: fix the label and the colour", self.tool("evidence.py", *check).stdout)
+
     # ------------------------------------------------------------------ fix loop, budget, mutation
 
     def test_fix_loop_tamper_rules(self):
@@ -391,7 +497,7 @@ class Lifecycle(plugin.Project):
         self.tool("evidence.py", "record-baseline", "--wi", WI)
         self.wf("update-finding", "RV-WI02-001", "--status", "Resolved", "--by", "Rejudge-1")
         self.tool("evidence.py", "record-review", "--wi", WI, "--implementer", "backend-dev@s1", "--reviewer",
-                  "backend-reviewer@s4", "--fixer", "backend-dev@s3", "--verdict", "Verified")
+                  "backend-reviewer@s4", "--fixer", "backend-dev@s3", "--verdict", "Verified", "--dim", "R1=all suites pass")
         self.wf("set-status", WI, "Verified", "--by", "wf-wi-rejudge")
         self.commit("docs: rejudge")
         self.approve()
@@ -447,6 +553,59 @@ class SetupHelpers(plugin.Project):
         self.assertIn("no wording for 'Login' / error", out)
         self.assertNotIn("'Login' / loading", out)
         self.assertNotIn("'Login' / success", out)
+
+    def test_upgrade_check(self):
+        def git(*args):
+            r = subprocess.run(["git", "-c", "user.name=QA", "-c", "user.email=qa@example.org", *args], cwd=self.tmp,
+                               capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+        def check():
+            r = subprocess.run([PY, str(plugin.KIT / "scripts/wf.py"), "upgrade-check"], cwd=self.tmp,
+                               capture_output=True, text=True, encoding="utf-8")
+            return r.returncode, r.stdout + r.stderr
+
+        cfg = self.tmp / ".wf/config.json"
+        new = (plugin.KIT / "VERSION").read_text(encoding="utf-8").strip()
+        original = cfg.read_text(encoding="utf-8")
+        cfg.write_text(original.replace(f'"kit_version": "{new}"', '"kit_version": "1.1.0"'), encoding="utf-8")
+        shutil.rmtree(self.tmp / ".wf/scripts")  # an old project doesn't have the new script
+        agents = (plugin.KIT / "templates/agents-md.tmpl.md").read_text(encoding="utf-8")
+        (self.tmp / "AGENTS.md").write_text(agents.replace("add `--human`", "OLD RULE"), encoding="utf-8")
+        git("init", "-b", "main"); git("add", "-A"); git("commit", "-m", "x")
+        code, out = check()
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"kit in this project: 1.1.0; kit to install: {new}", out)
+        self.assertRegex(out, r"(?m)^-.*OLD RULE")
+        self.assertRegex(out, r"(?m)^\+.*add `--human`")
+
+        # the status is only on the WI's own branch
+        git("switch", "-c", "wi/WI-02-auth-login")
+        self.plan.write_text(self.plan.read_text(encoding="utf-8").replace(
+            "**Status:** Planned · **Branch:** wi/WI-02-auth-login", "**Status:** Human Approved · **Branch:** wi/WI-02-auth-login"),
+            encoding="utf-8")
+        git("commit", "-am", "approved")
+        self.assertIn("switch to 'main' first", check()[1])
+        git("switch", "main")
+        code, out = check()
+        self.assertEqual(code, 1)
+        self.assertIn("WAIT WI-02-auth-login is Human Approved", out)
+        self.assertIn("1 reason(s)", out)
+        git("branch", "-D", "wi/WI-02-auth-login")
+
+        cfg.write_text(original.replace(f'"kit_version": "{new}"', '"kit_version": "99.0.0"'), encoding="utf-8")
+        code, out = check()
+        self.assertEqual(code, 1)
+        self.assertIn("uncommitted change", out)
+        self.assertIn("update the plugin instead", out)
+
+    def test_every_skill_names_the_kit_version(self):
+        new = (plugin.KIT / "VERSION").read_text(encoding="utf-8").strip()
+        for f in plugin.ROOT.glob("skills/*/SKILL.md"):
+            text = f.read_text(encoding="utf-8")
+            self.assertIn(f"  version: {new}\n", text, f)
+            if f.parent.name != "wf-setup":
+                self.assertIn(f"belongs to kit {new}.", text, f)
 
     def test_upgrade_config(self):
         p = self.tmp / ".wf/config.json"

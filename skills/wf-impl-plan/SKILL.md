@@ -2,11 +2,16 @@
 name: wf-impl-plan
 description: Step 2 of the dev-workflow. Builds docs/03-product/implementation-plan.md — the single Markdown plan + tracker — by deriving tasks from every FR, ordering them by dependencies and priority, and grouping them into small vertical-slice Work Items (WIs). Supports --replan after scope changes. Use after the FRD/SDD are approved or when the user says "wf-impl-plan".
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   usage: "wf-impl-plan [--replan]"
 ---
 
 # wf-impl-plan — Step 2: implementation plan (= tracker)
+
+> **Kit check:** this skill belongs to kit 1.2.0. If `.wf/VERSION` differs, tell the user and stop before changing
+> anything: an older project needs `wf-setup --upgrade`, an older plugin needs a plugin update. If a WI is between
+> `In Review` and `Human Approved`, they may finish it first; then use the commands as the project's own `.wf/rules/`
+> describe them.
 
 Read: `.wf/rules/conventions-for-agents.md`, `.wf/rules/id-scheme.md`, `.wf/rules/lifecycle.md`,
 `docs/03-product/frd.md`, `docs/04-tech-specs/sdd.md`, `docs/03-product/project-overview.md` (project

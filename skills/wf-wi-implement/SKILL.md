@@ -2,11 +2,16 @@
 name: wf-wi-implement
 description: Step 4 of the dev-workflow. Implements a Specified Work Item test-first — checks that all dependency WIs are Done, has the tester write failing tests from the test cases, then backend/frontend developers make them pass task by task, refactor, add E2E specs, and run the full self-check — committing per task. Use when the user says "wf-wi-implement WI-nn".
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   usage: "wf-wi-implement <WI-ID> [--models \"tester=…,backend-dev=…,frontend-dev=…\"]"
 ---
 
 # wf-wi-implement — Step 4: TDD implementation
+
+> **Kit check:** this skill belongs to kit 1.2.0. If `.wf/VERSION` differs, tell the user and stop before changing
+> anything: an older project needs `wf-setup --upgrade`, an older plugin needs a plugin update. If a WI is between
+> `In Review` and `Human Approved`, they may finish it first; then use the commands as the project's own `.wf/rules/`
+> describe them.
 
 **Entry status:** `Specified` (or `In Progress` to resume).
 Read: `.wf/rules/wi-preamble.md` (run it), `.wf/rules/delegation.md`,

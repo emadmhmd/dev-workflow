@@ -5,8 +5,10 @@ Standard library only. Used by wf.py (gate dor/dod, set-status) and by the wf-* 
 File formats and rules: .wf/rules/evidence.md.
 
 Commands (<WI> is the short or the full ID; both write the same record):
-  record-review --wi W --implementer X --reviewer Y --verdict V [--fixer Z]   write review.json
+  record-review --wi W --implementer X --reviewer Y --verdict V [--fixer Z] --dim R1="…" … --dim R8="…"
+                                              write review.json; Verified needs all eight dimensions
   record-approval --wi W --reviewer NAME --decision approve|request-changes [--notes T]
+  check-approval --wi W                       what the human wrote in human-review.md and all that is missing
   record-baseline --wi W [--reset --why R]    freeze test files; run again to add new ones
   tamper-check --wi W                         test files changed since the baseline
   allow-tamper --wi W --path P --finding ID   authorise the file exactly as it is now
@@ -255,16 +257,102 @@ def _write_json(p: Path, data) -> None:
 
 # ----------------------------------------------------------------------------- A. review record
 
-def record_review(root: Path, wi_id: str, implementer: str, reviewer: str, verdict: str, fixer: str | None) -> Path:
+DIMENSIONS = {"R1": "automated quality", "R2": "spec conformance", "R3": "code quality", "R4": "UI/UX",
+              "R5": "non-functional", "R6": "manual-style testing", "R7": "E2E regression", "R8": "light security"}
+MAY_BE_NA = {"R4", "R5", "R7"}  # no UI, or no E2E suite; the others apply to every change
+_NA = re.compile(r"^n/?a\b[\s:.,;—–-]*(.*)$", re.I | re.S)
+_NOT_RUN = re.compile(r"^(not[ -](run|done|executed|checked|tested)|skipped|pending)\b|^(none|no|-)$", re.I)
+
+
+def parse_dimensions(items: list[str], revision: str) -> dict:
+    """`R4=axe clean, evidence/ui/` -> run with that evidence; `R4=N/A: no UI` -> not applicable, with the reason."""
+    out = {}
+    for item in items:
+        key, _, text = item.partition("=")
+        key, text = key.strip().upper(), " ".join(text.split())
+        if key not in DIMENSIONS:
+            die(f"--dim must look like R1=\"<evidence>\" (R1-R8), got {item!r}")
+        if key in out:
+            die(f"--dim {key} is given twice")
+        na = _NA.match(text)
+        if na:
+            if key not in MAY_BE_NA:
+                die(f"{key} ({DIMENSIONS[key]}) applies to every WI and can't be N/A")
+            if not _clean(na.group(1)):
+                die(f"{key} is N/A without a reason — write --dim {key}=\"N/A: <why>\"")
+        elif not _clean(text) or _NOT_RUN.match(text):
+            die(f"{key} ({DIMENSIONS[key]}) has no evidence — run it, or leave it out and don't record Verified")
+        out[key] = {"result": "n/a" if na else "run", "evidence": na.group(1) if na else text, "revision": revision}
+    return out
+
+
+def missing_dimensions(data: dict) -> list[str]:
+    done = data.get("dimensions")
+    done = done if isinstance(done, dict) else {}
+    return [f"{k} ({v})" for k, v in DIMENSIONS.items() if k not in done]
+
+
+def _rv_rows(text: str) -> list[list[str]]:
+    """Cells of every table row that starts with a finding ID."""
+    rows = [[c.strip() for c in line.strip().strip("|").split("|")] for line in text.splitlines()
+            if line.startswith("|")]
+    return [r for r in rows if r[0].startswith("RV-")]
+
+
+def _findings(spec: Path) -> list[tuple[str, str, str]]:
+    """(ID, severity, status) from the summary table of findings.md."""
+    p = Path(spec) / "findings.md"
+    rows = _rv_rows(p.read_text(encoding="utf-8")) if p.exists() else []
+    return [(r[0], r[1], r[4]) for r in rows if len(r) > 4]
+
+
+def open_blocking_findings(spec: Path) -> list[str]:
+    """Blocker and Major findings that are still Open, or Fixed but not yet verified by a rejudge."""
+    return [f"{i} ({sev}) is {status}" for i, sev, status in _findings(spec)
+            if sev in ("Blocker", "Major") and status in ("Open", "Fixed")]
+
+
+def _load_review(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def record_review(root: Path, wi_id: str, implementer: str, reviewer: str, verdict: str, fixer: str | None,
+                  dims: list[str] | None = None) -> Path:
     cfg = load_cfg(root)
+    head = require_clean_code(root, cfg)
+    p = spec_dir(root, wi_id, cfg) / "review.json"
+    # A rejudge (it names a fixer) keeps the dimensions its fixes didn't touch. A full review starts from nothing.
+    old = _load_review(p) if fixer else {}
+    kept = old.get("dimensions") if not old.get("reopened") else None
     data = {"implementer": implementer, "reviewer": reviewer, "fixer": fixer or None, "verdict": verdict,
-            "revision": require_clean_code(root, cfg), "recorded_at": _now()}
+            "revision": head, "recorded_at": _now(),
+            "dimensions": {**(kept if isinstance(kept, dict) else {}), **parse_dimensions(dims or [], head)}}
     problems = _review_identity_errors(data)
+    if verdict == "Verified":
+        missing = missing_dimensions(data)
+        if missing:
+            problems.append("can't record Verified, review dimensions without a result: " + ", ".join(missing)
+                            + " — run them and pass --dim for each")
+        blocking = open_blocking_findings(p.parent)
+        if blocking:
+            problems.append("can't record Verified with open findings: " + ", ".join(blocking))
     if problems:
         die("; ".join(problems))
-    p = spec_dir(root, wi_id, cfg) / "review.json"
     _write_json(p, data)
     return p
+
+
+def reopen_review(root: Path, wi_id: str, why: str) -> None:
+    """The old verdict no longer counts, although the code is the same; the next record-review replaces it."""
+    p = spec_dir(root, wi_id) / "review.json"
+    data = _load_review(p)
+    if data:
+        data["reopened"] = {"why": why, "at": _now()}
+        _write_json(p, data)
 
 
 def _review_identity_errors(data: dict) -> list[str]:
@@ -292,14 +380,19 @@ def review_errors(root: Path, spec: Path, cfg: dict | None = None) -> list[str]:
     errors = _review_identity_errors(data)
     if data.get("verdict") == "Changes Requested":
         errors.append("review.json verdict is Changes Requested — fix and rejudge first")
+    if data.get("reopened"):
+        errors.append("the review was reopened — review again and record a new verdict")
+    missing = missing_dimensions(data)
+    if missing:
+        errors.append("review.json has no result for " + ", ".join(missing) + " — record the review again")
     p = revision_problem(root, data.get("revision", ""), "review.json", cfg)
     return errors + ([p] if p else [])
 
 
 # ----------------------------------------------------------------------------- B. human approval + comprehension
 
-def check_comprehension(human_review_md: str, questions: list[dict] | None = None) -> list[str]:
-    """Every Q-WI question needs a non-empty answer, wherever the section sits in the pack."""
+def comprehension_answers(human_review_md: str) -> dict[str, str]:
+    """question ID -> answer, or "" when it is blank or still a placeholder."""
     found = list(_QUESTION.finditer(human_review_md))
     answers: dict[str, str] = {}
     for i, m in enumerate(found):
@@ -308,6 +401,12 @@ def check_comprehension(human_review_md: str, questions: list[dict] | None = Non
         a = re.search(r"\*{1,2}A:\*{0,2}[ \t]*(.*(?:\n(?!\s*[-*]\s|\s*$).*)*)", block)
         text = a.group(1).strip().strip("*_").strip() if a else ""
         answers[m.group(1)] = text if _clean(text) else ""
+    return answers
+
+
+def check_comprehension(human_review_md: str, questions: list[dict] | None = None) -> list[str]:
+    """Every Q-WI question needs a non-empty answer, wherever the section sits in the pack."""
+    answers = comprehension_answers(human_review_md)
     if not answers and not questions:
         return ["human-review.md has no comprehension questions (Q-WI…) — use the template's section 8"]
     ids = [q["id"] for q in questions] if questions else list(answers)
@@ -332,6 +431,45 @@ def approval_problems(root: Path, human_review_md: str, cfg: dict | None = None)
     rev = re.search(r"\*\*Revision:\*\*[ \t]*`?([0-9a-fA-F]{7,40})", human_review_md)
     p = revision_problem(root, rev.group(1) if rev else "", "human-review.md approval", cfg)
     return problems + ([p] if p else []) + check_comprehension(human_review_md)
+
+
+def _pack_field(text: str, name: str) -> str:
+    """Value of `- **Name:** …`, including lines the human continued it on."""
+    m = re.search(rf"(?m)^\s*-\s*\*\*{name}:\*\*[ \t]*((?:.*)(?:\n(?!\s*-\s*\*\*|##\s).*)*)", text)
+    value = " ".join(m.group(1).split()) if m else ""
+    return value if _clean(value) else ""
+
+
+def read_pack(root: Path, wi_id: str, cfg: dict) -> tuple[dict, list[str]]:
+    """What the human filled in, and everything that still stops it from being recorded, in one pass."""
+    spec = spec_dir(root, wi_id, cfg)
+    p = spec / "human-review.md"
+    if not p.exists():
+        die(f"{p.relative_to(root).as_posix()} not found — run wf-wi-human-review {wi_id} without --done first")
+    text = p.read_text(encoding="utf-8")
+    raw = _pack_field(text, "Decision")
+    word = raw.strip("*_`. ").lower()
+    decision = ("approve" if word in ("approve", "approved") else
+                "request-changes" if re.fullmatch(r"(request|change)s?(ed)? (request|change)s?(ed)?", word) else "")
+    problems = []
+    if not decision:
+        problems.append("§ 9 Decision is " + (f"'{raw}'" if raw else "empty") + " — write Approve or Request changes")
+    reviewer, notes = _pack_field(text, "Reviewer"), _pack_field(text, "Notes")
+    if not reviewer:
+        problems.append("§ 9 Reviewer is empty — write your name")
+    if decision == "request-changes" and not notes:
+        problems.append("§ 9 Notes is empty — write what has to change")
+    answers = comprehension_answers(text)
+    if decision != "request-changes":  # the answers are the condition for an approval
+        problems += [f"§ 8 {x}" for x in check_comprehension(text)]
+        problems += open_blocking_findings(spec)
+    problems += review_errors(root, spec, cfg)
+    calls = {r[0]: r[-1] for r in _rv_rows(text) if len(r) > 2}
+    disputed = {i: calls.get(i, "") for i, _, status in _findings(spec) if status == "Won't Fix?"}
+    problems += [f"§ 6 {i}: write approve or reject for this Won't Fix proposal" for i, call in disputed.items()
+                 if not re.search(r"approve|reject|accept", call, re.I)]
+    return {"decision": decision or raw, "reviewer": reviewer, "notes": notes, "answers": answers,
+            "wont_fix": disputed}, problems
 
 
 def record_approval(root: Path, wi_id: str, reviewer: str, decision: str, notes: str) -> Path:
@@ -676,8 +814,11 @@ def main(argv=None):
 
     p = cmd("record-review", "wi", "implementer", "reviewer"); p.add_argument("--fixer", default="")
     p.add_argument("--verdict", required=True, choices=["Verified", "Changes Requested"])
+    p.add_argument("--dim", action="append", default=[], metavar='R1="<evidence>"',
+                   help='result of one review dimension; "N/A: <why>" where it does not apply')
     p = cmd("record-approval", "wi", "reviewer"); p.add_argument("--notes", default="")
     p.add_argument("--decision", required=True, choices=["approve", "request-changes"])
+    cmd("check-approval", "wi")
     p = cmd("record-baseline", "wi"); p.add_argument("--reset", action="store_true"); p.add_argument("--why", default="")
     cmd("tamper-check", "wi")
     p = cmd("allow-tamper", "wi", "path", "finding"); p.add_argument("--note", default="")
@@ -694,11 +835,21 @@ def main(argv=None):
     wi = resolve_wi(root, a.wi) if hasattr(a, "wi") else ""
 
     if a.cmd == "record-review":
-        p = record_review(root, wi, a.implementer, a.reviewer, a.verdict, a.fixer)
+        p = record_review(root, wi, a.implementer, a.reviewer, a.verdict, a.fixer, a.dim)
         print(f"recorded {p.relative_to(root).as_posix()}: {a.verdict} @{revision_of(root)[:12]}")
     elif a.cmd == "record-approval":
         p = record_approval(root, wi, a.reviewer, a.decision, a.notes)
         print(f"recorded {p.relative_to(root).as_posix()}: {a.decision} @{revision_of(root)[:12]}")
+    elif a.cmd == "check-approval":
+        pack, problems = read_pack(root, wi, cfg)
+        for k in ("decision", "reviewer", "notes"):
+            print(f"{k}: {pack[k] or '(empty)'}")
+        for k, v in [*pack["answers"].items(), *pack["wont_fix"].items()]:
+            print(f"{k}: {v or '(empty)'}")
+        for x in problems:
+            print(f"FAIL {x}")
+        print(f"check-approval {wi}: {len(problems)} problem(s); nothing recorded")
+        sys.exit(1 if problems else 0)
     elif a.cmd == "record-baseline":
         if a.reset and not a.why.strip():
             die("--reset needs --why \"<reason>\" (it is journalled)")
