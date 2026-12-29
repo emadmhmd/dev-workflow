@@ -68,7 +68,7 @@ Commands are Agent Skills named `wf-*`. If your tool supports skills they are in
 | 5 | `wf-wi-review <WI>` | Multi-dimension review → findings.md |
 | 6 | `wf-wi-fix <WI>` | Fix open findings |
 | 7 | `wf-wi-rejudge <WI>` | Verify fixes (same findings.md) |
-| 8 | `wf-wi-human-review <WI>` | Human approval |
+| 8 | `wf-wi-human-review <WI>` | Human review pack; add `--done` after filling it in |
 | 9 | `wf-wi-finalize <WI>` | DoD, merge, docs, lessons |
 | 10 | `wf-project-review` | Release audit, Go / No-Go |
 | – | `wf-status`, `wf-adr`, `wf-tracker` | Status, decision record, xlsx tracker on demand |

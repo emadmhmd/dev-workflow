@@ -19,7 +19,7 @@ so it works with any AI coding tool and can be shared with a team (CR4).
 | 5 | `wf-wi-review <WI>` | `findings.md` (8 dimensions, Source = Review) | `Verified` / `Changes Requested` |
 | 6 | `wf-wi-fix <WI> [--include-minor]` | Fixes per finding | `Fixed` |
 | 7 | `wf-wi-rejudge <WI>` | Same `findings.md` (Source = Rejudge-N) | `Verified` / `Changes Requested` / `Blocked` |
-| 8 | `wf-wi-human-review <WI>` | `human-review.md` + your verdict | `Human Approved` |
+| 8 | `wf-wi-human-review <WI> [--done]` | `human-review.md` + your verdict | `Human Approved` |
 | 9 | `wf-wi-finalize <WI>` | DoD, docs, lessons, **direct merge** | `Done` |
 | 10 | `wf-project-review [--scope]` | Release audit → Go / No-Go | — |
 | – | `wf-status` · `wf-adr "<title>"` · `wf-tracker` | Status · decision record · xlsx on demand | — |

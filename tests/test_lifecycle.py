@@ -387,6 +387,44 @@ class Lifecycle(plugin.Project):
         self.record(*dims())
         self.wf("set-status", WI, "Verified", "--by", "t")
 
+    # ------------------------------------------------------------------ wf-wi-human-review --done (7.46)
+
+    def test_check_approval_lists_every_gap_and_records_nothing(self):
+        self.implement()
+        self.review()
+        check = ("check-approval", "--wi", WI)
+        self.assertIn("without --done first", self.tool("evidence.py", *check, ok=False).stderr)
+        self.fill_pack(answer="")
+        self.finding("Minor")
+        self.wf("update-finding", "RV-WI02-001", "--status", "Won't Fix?", "--by", "Fix-1")
+        p = self.d / "human-review.md"
+        before = p.read_text(encoding="utf-8")
+        r = self.tool("evidence.py", *check, ok=False)
+        self.assertEqual(r.returncode, 1)
+        for x in ("Decision is 'Pending'", "Reviewer is empty", "Q-WI02-1 not answered", "Q-WI02-3 not answered",
+                  "RV-WI02-001: write approve or reject"):
+            self.assertIn(x, r.stdout)
+        self.assertEqual(p.read_text(encoding="utf-8"), before)
+
+        self.fill_pack()
+        text = p.read_text(encoding="utf-8").replace("**Reviewer:** {{name}}", "**Reviewer:** Emad")
+        head = "| Finding | Reason given | Your decision (approve / reject) |\n|---|---|---|\n"
+        self.assertIn(head, text)
+        text = text.replace(head, head + "| RV-WI02-001 | later | approve |\n")
+        p.write_text(text.replace("Decision:** Pending", "Decision:** Approve"), encoding="utf-8")
+        r = self.tool("evidence.py", *check)
+        self.assertIn("decision: approve", r.stdout)
+        self.assertIn("reviewer: Emad", r.stdout)
+
+        for typed in ("Request changes", "Change Requests", "changes requested"):
+            p.write_text(text.replace("Decision:** Pending", f"Decision:** {typed}"), encoding="utf-8")
+            r = self.tool("evidence.py", *check, ok=False)
+            self.assertIn("decision: request-changes", r.stdout)
+            self.assertIn("Notes is empty", r.stdout)
+        p.write_text(p.read_text(encoding="utf-8").replace("**Notes:**", "**Notes:** fix the label\n  and the colour"),
+                     encoding="utf-8")
+        self.assertIn("notes: fix the label and the colour", self.tool("evidence.py", *check).stdout)
+
     # ------------------------------------------------------------------ fix loop, budget, mutation
 
     def test_fix_loop_tamper_rules(self):

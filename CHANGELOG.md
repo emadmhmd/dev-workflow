@@ -14,6 +14,9 @@ dimension. `Done` ones are not affected. `AGENTS.md` is yours, so copy the new r
 - A `Verified` WI can be reopened with `--why`; the old verdict then stops counting. `--force` is refused without
   `--why`, and only the user can ask for it (7.41).
 - The DoR gate refuses a test case level other than `unit`, `integration`, `e2e` or `manual` (7.42).
+- `wf-wi-human-review <WI> --done` reads the pack after you filled it in, lists every gap at once and records
+  it after one "yes". An existing pack is no longer rebuilt over your answers, and the change is explained before
+  the questions (7.46).
 - The skills record the human's choices with `--human` and their name (7.44).
 
 ## 1.1.0 — 2026-12-28

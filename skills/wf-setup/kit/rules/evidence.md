@@ -29,6 +29,7 @@ Name who really did the work; the names are the evidence.
 
 ## `docs/specs/<WI>/human-review.md` — human approval (P11)
 ```
+python .wf/scripts/evidence.py check-approval --wi <WI>     # reads the pack, lists every gap, records nothing
 python .wf/scripts/evidence.py record-approval --wi <WI> --reviewer "<real name>" \
   --decision approve|request-changes --notes "<their words>"
 ```

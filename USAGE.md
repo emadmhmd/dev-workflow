@@ -228,7 +228,8 @@ Per Work Item
   (fresh session) wf-wi-review WI-03                           → Verified | Changes Requested
   wf-wi-fix WI-03                                              → Fixed
   (fresh session) wf-wi-rejudge WI-03                          → Verified | Changes Requested | Blocked (after max rounds)
-  wf-wi-human-review WI-03          you approve or request changes → Human Approved
+  wf-wi-human-review WI-03          prepares human-review.md; fill it in and save
+  wf-wi-human-review WI-03 --done   checks and records what you wrote → Human Approved | Changes Requested
   wf-wi-finalize WI-03              DoD, docs, lessons, direct merge → Done
 
 Any time
@@ -267,7 +268,7 @@ Where things land:
 | `wf-wi-review` | Implemented / In Review | `<WI> [--models …]` | findings.md; `Verified` or `Changes Requested` |
 | `wf-wi-fix` | Changes Requested | `<WI> [--include-minor] [--models …]` | Fixes; `Fixed` |
 | `wf-wi-rejudge` | Fixed | `<WI> [--models …]` | Verification in findings.md; `Verified` / `Changes Requested` / `Blocked` |
-| `wf-wi-human-review` | Verified | `<WI>` | Review pack + your verdict; `Human Approved` or `Changes Requested` |
+| `wf-wi-human-review` | Verified | `<WI> [--done]` | Review pack + your verdict; `Human Approved` or `Changes Requested` |
 | `wf-wi-finalize` | Human Approved | `<WI>` | DoD, docs, lessons, merge; `Done` |
 | `wf-project-review` | — | `[--scope full\|security\|perf] [--models …]` | Release report; Go / No-Go |
 | `wf-status` | — | `[WI]` | Status and next command (read-only) |
