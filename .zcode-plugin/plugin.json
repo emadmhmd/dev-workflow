@@ -1,6 +1,6 @@
 {
   "name": "dev-workflow",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Spec-driven + test-driven AI software development workflow: project planning, implementation plan/tracker, per-work-item spec, TDD implementation, multi-dimension review, fix/rejudge loop, human review, finalize, and project release review. Portable across AI coding tools via Agent Skills + AGENTS.md.",
   "author": {
     "name": "SW Factory"

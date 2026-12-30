@@ -2,13 +2,13 @@
 name: wf-wi-review
 description: Step 5 of the dev-workflow. Reviews an Implemented Work Item in fresh contexts across eight dimensions — automated quality, spec conformance, code quality, UI/UX, non-functional (a11y/SEO/perf), manual-style test execution, E2E regression and light security — writing every finding to the WI's single findings.md (Source = Review) and setting Verified or Changes Requested. Use when the user says "wf-wi-review WI-nn".
 metadata:
-  version: 1.2.0
+  version: 1.3.0
   usage: "wf-wi-review <WI-ID> [--models \"…\"]"
 ---
 
 # wf-wi-review — Step 5: multi-dimension review
 
-> **Kit check:** this skill belongs to kit 1.2.0. If `.wf/VERSION` differs, tell the user and stop before changing
+> **Kit check:** this skill belongs to kit 1.3.0. If `.wf/VERSION` differs, tell the user and stop before changing
 > anything: an older project needs `wf-setup --upgrade`, an older plugin needs a plugin update. If a WI is between
 > `In Review` and `Human Approved`, they may finish it first; then use the commands as the project's own `.wf/rules/`
 > describe them.

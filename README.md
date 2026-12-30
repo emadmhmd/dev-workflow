@@ -61,11 +61,13 @@ repo — with any tool — has the full workflow, and `AGENTS.md` tells their ag
 
 ## Quick start
 1. Clone your boilerplate → open it in your AI tool → `wf-setup "My App" MYAPP`.
-2. Drop notes/sheets/screenshots in `docs/02-brainstorm/` → `wf-project-plan "My App"`.
+2. Drop notes/sheets/diagrams in `docs/02-brainstorm/`, your logo and colours in its `brand/`, screenshots of websites
+   you like in its `ui-inspiration/` → `wf-project-plan "My App"`.
 3. `wf-impl-plan` → approve the WI list.
 4. Per WI: `wf-wi-plan` → `wf-wi-implement` → *(new session)* `wf-wi-review` → `wf-wi-fix` ⇄
    `wf-wi-rejudge` → `wf-wi-human-review` → `wf-wi-finalize`. `wf-status` tells you what's next.
-5. Before release: `wf-project-review`.
+5. Scope changes later: drop the new files in the same folders → `wf-project-plan` → `wf-impl-plan --replan`.
+6. Before release: `wf-project-review`.
 
 Requirements: Git, Python ≥ 3.9 (standard library; `openpyxl` only for `wf-tracker`), Node.js for
 the optional Context7/Playwright MCP servers.

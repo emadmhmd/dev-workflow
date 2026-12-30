@@ -1,5 +1,5 @@
 # Methodology — AI-Assisted Spec-Driven + Test-Driven Workflow
-> Kit version 1.2.0 · Fixed document (changes only via kit upgrade) · Source: dev-workflow plugin
+> Kit version 1.3.0 · Fixed document (changes only via kit upgrade) · Source: dev-workflow plugin
 
 This is the workflow every human and AI agent follows in this project. Rules live in `.wf/rules/`,
 roles in `.wf/roles/`, templates in `.wf/templates/`, checklists in `.wf/checklists/`, and the
@@ -67,8 +67,8 @@ Utilities: wf-status · wf-adr · wf-tracker (xlsx on demand)
 └── docs/
     ├── 00-registers/   doc-register.md · code-register.md · decision-log.md
     ├── 01-methodology/ methodology.md · runbook.md · compare-approach.md · readiness-check.md   (FIXED)
-    ├── 02-brainstorm/  raw inputs
-    ├── 03-product/     project-overview.md · frd.md · design-direction.md · implementation-plan.md · automation-test-cases.md
+    ├── 02-brainstorm/  inbox for new inputs · brand/ · ui-inspiration/ · archive/IN-<nnn>-<slug>/ (already planned)
+    ├── 03-product/     project-overview.md · frd.md · design-direction.md · implementation-plan.md · automation-test-cases.md · brand/
     │                   (implementation-tracker.xlsx — generated on demand, git-ignored)
     ├── 04-tech-specs/  sad.md · nfrd.md · conventions/ (FIXED) · sdd.md · adr/
     ├── specs/<WI-ID>/  context.md · prd.md · tasks.md · test-cases.md · findings.md · human-review.md · evidence/
@@ -77,6 +77,9 @@ Utilities: wf-status · wf-adr · wf-tracker (xlsx on demand)
 
 ## 4. Documents
 Fixed vs variable documents and the ADR rule: `.wf/rules/docs-policy.md`.
+
+**Scope changes.** Drop the new inputs in `docs/02-brainstorm/`, run `wf-project-plan` (updates the documents, archives
+the inputs), then `wf-impl-plan --replan` (updates the plan). Rules: `.wf/rules/lifecycle.md` § Scope changes.
 
 ## 5. IDs & traceability
 `.wf/rules/id-scheme.md`.

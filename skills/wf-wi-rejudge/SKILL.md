@@ -2,13 +2,13 @@
 name: wf-wi-rejudge
 description: Step 7 of the dev-workflow. Re-reviews a Fixed Work Item in a fresh context — verifies every fixed or disputed finding, checks the fix diff for regressions, re-runs automated checks and full test suites, records results and any new findings in the same findings.md (Source = Rejudge-N), and decides Verified, Changes Requested, or Blocked after the maximum rounds. Use when the user says "wf-wi-rejudge WI-nn".
 metadata:
-  version: 1.2.0
+  version: 1.3.0
   usage: "wf-wi-rejudge <WI-ID> [--models \"…\"]"
 ---
 
 # wf-wi-rejudge — Step 7: verify fixes (same findings file — CR3)
 
-> **Kit check:** this skill belongs to kit 1.2.0. If `.wf/VERSION` differs, tell the user and stop before changing
+> **Kit check:** this skill belongs to kit 1.3.0. If `.wf/VERSION` differs, tell the user and stop before changing
 > anything: an older project needs `wf-setup --upgrade`, an older plugin needs a plugin update. If a WI is between
 > `In Review` and `Human Approved`, they may finish it first; then use the commands as the project's own `.wf/rules/`
 > describe them.

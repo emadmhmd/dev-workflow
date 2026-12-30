@@ -2,13 +2,13 @@
 name: wf-wi-human-review
 description: Step 8 of the dev-workflow. Prepares a human review pack for a Verified Work Item — what was built, acceptance-criteria checklist with evidence, run commands, click-path demo script, screenshots, open minor findings, Won't Fix decisions and ADRs — then records the human's Approve / Request-changes verdict. With --done it reads the pack the human filled in, lists every gap at once and records it after one confirmation. Use when the user says "wf-wi-human-review WI-nn", or that they finished editing human-review.md.
 metadata:
-  version: 1.2.0
+  version: 1.3.0
   usage: "wf-wi-human-review <WI-ID> [--done]"
 ---
 
 # wf-wi-human-review — Step 8: human approval (P11)
 
-> **Kit check:** this skill belongs to kit 1.2.0. If `.wf/VERSION` differs, tell the user and stop before changing
+> **Kit check:** this skill belongs to kit 1.3.0. If `.wf/VERSION` differs, tell the user and stop before changing
 > anything: an older project needs `wf-setup --upgrade`, an older plugin needs a plugin update. If a WI is between
 > `In Review` and `Human Approved`, they may finish it first; then use the commands as the project's own `.wf/rules/`
 > describe them.

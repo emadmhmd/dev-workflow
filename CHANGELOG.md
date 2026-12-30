@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 1.3.0 — 2026-12-30
+**Upgrading a project:** run `wf-setup --upgrade`. Finish Work Items between `In Review` and `Human Approved` first. Plans
+stay valid. The first `wf-project-plan` afterwards asks which files in `docs/02-brainstorm/` are new and archives the rest;
+until then `wf-status` counts them as waiting.
+
+- `docs/02-brainstorm/` is the inbox for new inputs, at the start and for every scope change. `wf-project-plan` archives
+  what it planned in `archive/IN-nnn-<slug>/` with a record, `intake.md`. `next-id in`, `wf.py status` and `validate` know
+  the records; an uncovered FR is only a warning while its record is `Pending plan` (7.57).
+- `wf-project-plan` on a project that has FRs updates the scope: it asks only about the change, shows the affected FRs
+  and Work Items for approval and leaves the rest untouched. A stopped run continues where it was (7.58).
+- `wf-impl-plan --replan` works from the records and orders `Planned` Work Items by an optional **Urgency** (High, Normal,
+  Low). `lifecycle.md` says what happens to a Work Item in each status. The plan template has the `## Backlog` section (7.59).
+- `brand/` holds the product's own logo, colours and fonts, fixed in every design sample; `ui-inspiration/` holds
+  screenshots of other websites, with a new question about what to take from each. Design samples now differ in page
+  layout and also appear when a brand exists (7.60).
+- `wf-setup` creates the new folders and `wf-status` reports waiting files and open records (7.61).
+
 ## 1.2.0 — 2026-12-29
 **Upgrading a project:** run `wf-setup --upgrade`. Finish Work Items between `In Review` and `Human Approved` on
 the old kit first; otherwise review and approve them again, because `review.json` now needs a result per

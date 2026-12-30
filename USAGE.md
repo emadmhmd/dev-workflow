@@ -218,7 +218,9 @@ python .wf/scripts/wf.py vendor --source <path-to-dev-workflow>/skills --targets
 ```
 Project start (once)
   wf-setup "My App" MYAPP
-  → put notes, sheets, screenshots in docs/02-brainstorm/
+  → put notes, sheets, diagrams in docs/02-brainstorm/
+    your logo, colours, fonts in docs/02-brainstorm/brand/
+    screenshots of websites you like in docs/02-brainstorm/ui-inspiration/
   wf-project-plan "My App"          answer the question rounds; approve FRD/SDD/design direction
   wf-impl-plan                      approve the Work Item list + dependency graph
 
@@ -231,6 +233,11 @@ Per Work Item
   wf-wi-human-review WI-03          prepares human-review.md; fill it in and save
   wf-wi-human-review WI-03 --done   checks and records what you wrote → Human Approved | Changes Requested
   wf-wi-finalize WI-03              DoD, docs, lessons, direct merge → Done
+
+Scope change (any time after the first plan)
+  → put the new files in docs/02-brainstorm/ (add "Priority: High", "Normal" or "Low" to say when to build it)
+  wf-project-plan                   asks only about the change; approve the impact → documents updated, files archived
+  wf-impl-plan --replan             approve the new and moved Work Items
 
 Any time
   wf-status                         where we are + next command
@@ -246,6 +253,8 @@ Where things land:
 | Artifact | Path |
 |---|---|
 | Plan + tracker | `docs/03-product/implementation-plan.md` |
+| Inputs already planned + what they changed (`intake.md`) | `docs/02-brainstorm/archive/IN-<nnn>-<slug>/` |
+| Brand files | `docs/03-product/brand/` |
 | Spec of a WI | `docs/specs/<WI-ID>/` (context, prd, tasks, test-cases) |
 | All findings of a WI (review + rejudges + human) | `docs/specs/<WI-ID>/findings.md` |
 | Human review pack | `docs/specs/<WI-ID>/human-review.md` |
@@ -261,8 +270,8 @@ Where things land:
 | Command | Entry status | Arguments | Result |
 |---|---|---|---|
 | `wf-setup` | — | `<name> [CODE] [--upgrade]` | Kit + docs + AGENTS.md + config + initial commit |
-| `wf-project-plan` | — | `"<Project Name>"` | Overview, FRD, SDD, design direction |
-| `wf-impl-plan` | — | `[--replan]` | Implementation plan, all WIs `Planned` |
+| `wf-project-plan` | — | `["<Project Name>"]` | Overview, FRD, SDD, design direction; later runs update only the changed scope |
+| `wf-impl-plan` | — | `[--replan]` | Implementation plan, all WIs `Planned`; `--replan` adds and reorders after a scope change |
 | `wf-wi-plan` | Planned / Specified | `<WI>` | Spec folder; `Specified` if DoR passes |
 | `wf-wi-implement` | Specified / In Progress | `<WI> [--models …]` | Code + tests; `Implemented` |
 | `wf-wi-review` | Implemented / In Review | `<WI> [--models …]` | findings.md; `Verified` or `Changes Requested` |
@@ -284,13 +293,13 @@ Run from the project root: `python .wf/scripts/wf.py <command>` (use `python3` o
 
 | Command | Purpose |
 |---|---|
-| `status` | Summary, in-flight WIs, blockers, next recommended command |
+| `status` | Files waiting in the inbox, open intake records, summary, in-flight WIs, blockers, next recommended command |
 | `show <WI>` | Print a WI block, unmet dependencies, spec folder state |
 | `validate` | Plan checks: IDs, statuses, forward dependencies, cycles, FR coverage |
 | `trace <WI> [--code]` | FR → task → AC → TC (→ test files with `--code`) |
 | `gate dor\|dod <WI> [--run]` | Automated part of Definition of Ready / Done |
 | `check [--only lint,typecheck]` | Run configured lint/typecheck/test/build commands |
-| `next-id <kind> [--wi] [--module] [--cat] [--count]` | Next free ID (adr wi fr nfr task ac tc e2e rv pr) |
+| `next-id <kind> [--wi] [--module] [--cat] [--count]` | Next free ID (adr wi fr nfr task ac tc e2e rv pr in) |
 | `set-status <WI> <Status> --by <who> [--note] [--why] [--force]` | Change WI status (transition rules + evidence + history). `--force` and reopening a review need `--why` |
 | `task-status <TASK> <Status>` | Change a task status (updates progress) |
 | `sync <WI>\|--all` | Recompute progress, review rounds, open findings |

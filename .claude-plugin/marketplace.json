@@ -7,7 +7,7 @@
       "name": "dev-workflow",
       "source": "./",
       "description": "Spec-driven + test-driven AI software development workflow (wf-* skills, sub-agents, templates, hooks).",
-      "version": "1.2.0"
+      "version": "1.3.0"
     }
   ]
 }
