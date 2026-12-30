@@ -201,7 +201,9 @@ def record_paths(cfg: dict) -> list[str]:
     docs = _paths(cfg).get("docs", "docs").strip("/")
     if docs in ("", "."):
         docs = "docs"
-    return [docs, ".wf/evidence", ".wf/state", "CHANGELOG.md", "AGENTS.md"]
+    # Vendored skill copies (wf.py VENDOR_TARGETS) are generated from the plugin, not project code.
+    return [docs, ".wf/evidence", ".wf/state", "CHANGELOG.md", "AGENTS.md",
+            ".agents/skills", ".claude/skills", ".github/skills"]
 
 
 def code_changes(root: Path, revision: str, cfg: dict | None = None) -> list[str] | None:
