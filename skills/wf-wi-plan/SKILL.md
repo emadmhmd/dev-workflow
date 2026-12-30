@@ -2,13 +2,13 @@
 name: wf-wi-plan
 description: Step 3 of the dev-workflow. Specifies one Work Item end to end — context pack, PRD (acceptance criteria, validation, API contract, data, UI states, NFRs, light threat model), tasks and test cases — then checks the Definition of Ready and sets the WI to Specified. WIs can be specified ahead of their dependencies. Use when the user says "wf-wi-plan WI-nn" or wants to spec the next work item.
 metadata:
-  version: 1.2.0
+  version: 1.3.0
   usage: "wf-wi-plan <WI-ID>"
 ---
 
 # wf-wi-plan — Step 3: specify a Work Item
 
-> **Kit check:** this skill belongs to kit 1.2.0. If `.wf/VERSION` differs, tell the user and stop before changing
+> **Kit check:** this skill belongs to kit 1.3.0. If `.wf/VERSION` differs, tell the user and stop before changing
 > anything: an older project needs `wf-setup --upgrade`, an older plugin needs a plugin update. If a WI is between
 > `In Review` and `Human Approved`, they may finish it first; then use the commands as the project's own `.wf/rules/`
 > describe them.

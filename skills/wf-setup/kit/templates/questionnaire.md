@@ -46,10 +46,16 @@ carries a recommended answer; "yes" accepts it.
 
 ## G. Design direction
 The answers are input for the rendered samples (wf-project-plan, step 5); the user decides from those.
+Always ask this section in a first plan when the product has a UI; only confirm what the `brand/` files answer. In a scope
+update, ask it only when the look changes or new brand or inspiration files arrived.
 21. Brand assets (logo, colours, fonts)? Light/dark — chosen from the usage scene?
 22. Personality in 3–5 adjectives; references you like and dislike (and why).
 23. Density: data-heavy operator UI or spacious consumer UI?
 24. Accessibility level (default WCAG 2.2 AA) and target devices.
+25. Which websites or apps inspire you?
+   - *`ui-inspiration/` is empty:* ask for screenshots or links; "skip" is a fine answer.
+   - *It has files:* for each, say what stands out (layout, navigation, spacing, colours) and ask what to take from it
+     or avoid. One round can cover several. If you can't view images, ask the user to describe them.
 
 ## H. Challenge round (devil's advocate)
 - Contradictions between stated goals and scope.

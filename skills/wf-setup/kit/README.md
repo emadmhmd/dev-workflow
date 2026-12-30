@@ -1,4 +1,4 @@
-# .wf — dev-workflow kit (v1.2.0)
+# .wf — dev-workflow kit (v1.3.0)
 
 This folder makes the project's spec-driven + test-driven workflow **self-contained and portable**:
 anyone who clones the repo, with any AI coding tool, has everything needed. Commit it.

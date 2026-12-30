@@ -2,13 +2,13 @@
 name: wf-wi-fix
 description: Step 6 of the dev-workflow. Fixes the open findings of a Work Item in severity order — reproduce, capture with a failing test, fix the root cause, go green — updating each finding in the WI's findings.md, then runs the full self-check and sets the WI to Fixed. Use when the user says "wf-wi-fix WI-nn" or after a review/rejudge requested changes.
 metadata:
-  version: 1.2.0
+  version: 1.3.0
   usage: "wf-wi-fix <WI-ID> [--include-minor] [--models \"…\"]"
 ---
 
 # wf-wi-fix — Step 6: fix findings
 
-> **Kit check:** this skill belongs to kit 1.2.0. If `.wf/VERSION` differs, tell the user and stop before changing
+> **Kit check:** this skill belongs to kit 1.3.0. If `.wf/VERSION` differs, tell the user and stop before changing
 > anything: an older project needs `wf-setup --upgrade`, an older plugin needs a plugin update. If a WI is between
 > `In Review` and `Human Approved`, they may finish it first; then use the commands as the project's own `.wf/rules/`
 > describe them.

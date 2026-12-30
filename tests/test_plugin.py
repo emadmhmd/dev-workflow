@@ -276,6 +276,83 @@ class T2Scripts(Project):
         self.assertIn("FAIL test_unit", r.stdout)
 
 
+class ScopeUpdate(Project):
+    FR = "| FR-NOTE-003 | NOTE | share | Must | x |\n"
+
+    def add_fr(self):
+        frd = self.tmp / "docs/03-product/frd.md"
+        frd.write_text(frd.read_text(encoding="utf-8") + self.FR, encoding="utf-8")
+
+    def record(self, name, status, frs=()):
+        text = (KIT / "templates/intake.tmpl.md").read_text(encoding="utf-8").replace("**Status:** Draft", f"**Status:** {status}")
+        head = "| FR | Change (new, changed, removed) | Urgency (High, Normal, Low) | Summary |\n|---|---|---|---|\n"
+        self.assertIn(head, text)
+        text = text.replace(head, head + "".join(f"| {fr} | {ch} | High | s |\n" for fr, ch in frs))
+        d = self.tmp / "docs/02-brainstorm/archive" / name
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "intake.md").write_text(text, encoding="utf-8")
+
+    def drop(self, *names):
+        for n in names:
+            p = self.tmp / "docs/02-brainstorm" / n
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text("{{x}}", encoding="utf-8")
+
+    def test_next_intake_id(self):
+        self.assertEqual(self.wf("next-id", "in").stdout.split(), ["IN-001"])
+        self.record("IN-002-loyalty", "Planned")
+        self.assertEqual(self.wf("next-id", "in").stdout.split(), ["IN-003"])
+
+    def test_status_shows_inbox_and_open_records(self):
+        self.assertNotRegex(self.wf("status").stdout, "Inbox|Intake")
+        self.drop("README.md", "brand/README.md", "archive/IN-001-initial/old.md", ".gitkeep")
+        self.assertNotIn("Inbox", self.wf("status").stdout)
+        self.drop("notes.md", "brand/logo.svg", "ui-inspiration/like-menu.png")
+        self.record("IN-001-initial", "Planned")
+        self.record("IN-002-loyalty", "Pending plan")
+        self.record("IN-003-export", "Draft")
+        out = self.wf("status").stdout
+        self.assertIn("Inbox: 3 file(s)", out)
+        self.assertNotIn("IN-001", out)
+        self.assertIn("IN-002-loyalty is Pending plan — next: wf-impl-plan --replan", out)
+        self.assertIn("IN-003-export is Draft — next: wf-project-plan", out)
+        self.assertIn("Next recommended: wf-wi-plan WI-02-auth-login", out)
+
+    def test_uncovered_fr_is_a_warning_only_while_its_record_is_pending(self):
+        self.add_fr()
+        self.record("IN-002-share", "Pending plan", [("FR-NOTE-003", "new")])
+        self.assertIn("WARN  FR-NOTE-003 (FRD) waits in IN-002-share", self.wf("validate").stdout)
+        for status, change in (("Planned", "new"), ("Draft", "new"), ("Pending plan", "removed")):
+            self.record("IN-002-share", status, [("FR-NOTE-003", change)])
+            self.assertIn("ERROR FR-NOTE-003 (FRD) is not covered", self.wf("validate", ok=False).stdout)
+
+    def test_pending_record_does_not_hide_another_fr(self):
+        self.add_fr()
+        self.record("IN-002-share", "Pending plan", [("FR-NOTE-004", "new")])
+        self.assertIn("ERROR FR-NOTE-003", self.wf("validate", ok=False).stdout)
+
+    def test_urgency_is_optional_and_checked(self):
+        old = self.plan.read_text(encoding="utf-8")
+        for value, good in (("High", True), ("Normal", True), ("Low", True), ("Urgent", False)):
+            self.plan.write_text(old.replace("**Module:** AUTH ·", f"**Module:** AUTH · **Urgency:** {value} ·"), encoding="utf-8")
+            r = self.wf("validate", ok=good)
+            self.assertEqual("invalid urgency 'Urgent'" in r.stdout, not good)
+
+    def test_backlog_section_does_not_change_the_work_items(self):
+        before = self.wf("status").stdout
+        tmpl = (KIT / "templates/implementation-plan.tmpl.md").read_text(encoding="utf-8")
+        backlog = tmpl[tmpl.index("## Backlog"):]
+        self.plan.write_text(self.plan.read_text(encoding="utf-8") + "\n" + backlog.rstrip() + "\n| Dark mode | CORE | IN-001 | later |\n", encoding="utf-8")
+        self.assertEqual(self.wf("status").stdout, before)
+        self.wf("validate")
+        self.wf("set-status", "WI-03", "Blocked", "--by", "t", "--note", "n")
+        self.assertIn("| Dark mode | CORE | IN-001 | later |", self.plan.read_text(encoding="utf-8"))
+
+    def test_raw_inputs_are_not_open_placeholders(self):
+        self.drop("notes.md", "archive/IN-001-initial/old.md")
+        self.assertNotIn("02-brainstorm", self.wf("placeholders").stdout)
+
+
 class T3Templates(Project):
     def test_scaffold_fills_wi_placeholders(self):
         self.wf("scaffold-spec", "WI-02")

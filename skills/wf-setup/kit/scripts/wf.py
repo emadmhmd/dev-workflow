@@ -14,7 +14,7 @@ Commands
                                     Automated part of the Definition of Ready / Done
   check [--only a,b]                Run configured project commands (lint, typecheck, tests, build)
   next-id <kind> [--wi W] [--module M] [--cat C] [--count N]
-                                    kinds: adr wi fr nfr task ac tc e2e rv pr
+                                    kinds: adr wi fr nfr task ac tc e2e rv pr in
   set-status <WI> <Status> --by <who> [--note txt] [--why reason] [--force]
   task-status <TASK-ID> <Status>
   sync <WI>|--all                   Recompute progress, review rounds and open findings in the plan
@@ -90,6 +90,7 @@ OPEN_FINDING = {"Open", "Fixed"}          # block Verified
 PENDING_HUMAN = {"Won't Fix?"}             # decided at human review; blocks DoD
 IN_REVIEW = ("In Review", "Changes Requested", "Fixed", "Verified", "Human Approved")  # evidence is bound to the kit
 TC_LEVELS = ("unit", "integration", "e2e", "manual")
+URGENCIES = ["High", "Normal", "Low"]      # when to build; Priority (MoSCoW) says how necessary
 SEVERITIES = ["Blocker", "Major", "Minor", "Nit"]
 SOURCE_RE = re.compile(r"^(Review|Rejudge-\d+|Human|Finalize)$")
 PLACEHOLDER_RE = re.compile(r"\{\{[^}]*\}\}|\bTBD\b|\bTODO\b")
@@ -140,6 +141,7 @@ def cfg_path(key: str, default: str) -> Path:
 
 PLAN = cfg_path("plan", "docs/03-product/implementation-plan.md")
 SPECS = cfg_path("specs", "docs/specs")
+BRAINSTORM = ROOT / "docs/02-brainstorm"
 FRD = cfg_path("frd", "docs/03-product/frd.md")
 
 
@@ -463,6 +465,31 @@ def _spec_dir(wi_ref: str) -> Path:
     return SPECS / f"WI-{n}"
 
 
+def inbox_files() -> list[str]:
+    """New inputs: every file in docs/02-brainstorm except archive/, READMEs and hidden files."""
+    if not BRAINSTORM.exists():
+        return []
+    out = []
+    for p in BRAINSTORM.rglob("*"):
+        rel = p.relative_to(BRAINSTORM)
+        if (p.is_file() and rel.parts[0] != "archive" and p.name.lower() not in ("readme.md", "thumbs.db")
+                and not any(x.startswith(".") for x in rel.parts)):
+            out.append(rel.as_posix())
+    return sorted(out)
+
+
+def intake_records() -> list[tuple[str, str, set[str]]]:
+    """[(folder name, status, new and changed FRs)] for each docs/02-brainstorm/archive/IN-nnn-*/intake.md."""
+    out = []
+    for p in sorted((BRAINSTORM / "archive").glob("IN-*/intake.md")):
+        lines = read(p).splitlines()
+        status = next((m.group(1).strip() for m in (re.match(r"^- \*\*Status:\*\*(.*)$", x) for x in lines) if m), "")
+        _, hdr, rows = find_table(lines, 0, len(lines), "FR")
+        frs = {fr for _, r in rows if len(r) > 1 and not r[1].lower().startswith("removed") for fr in FR_RE.findall(r[0])}
+        out.append((p.parent.name, status or "no status", frs))
+    return out
+
+
 def next_ids(kind: str, wi=None, module=None, cat=None, count=1) -> list[str]:
     kind = kind.lower()
     if kind == "adr":
@@ -512,6 +539,10 @@ def next_ids(kind: str, wi=None, module=None, cat=None, count=1) -> list[str]:
         texts = [read(p) for p in rv.glob("*.md")] if rv.exists() else []
         n = _max_num(r"\bPR-(\d{3})\b", texts)
         return [f"PR-{n + i:03d}" for i in range(1, count + 1)]
+    if kind == "in":
+        archive = BRAINSTORM / "archive"
+        n = _max_num(r"^IN-(\d{3})", [p.name for p in archive.iterdir()] if archive.exists() else [])
+        return [f"IN-{n + i:03d}" for i in range(1, count + 1)]
     die(f"unknown id kind '{kind}'")
     return []
 
@@ -534,6 +565,13 @@ def cmd_status(a):
         print()
     except Exception:
         pass
+    waiting = inbox_files()
+    if waiting:
+        print(f"Inbox: {len(waiting)} file(s) in docs/02-brainstorm not planned yet — next: wf-project-plan")
+    for name, status, _ in intake_records():
+        if status != "Planned":
+            cmd = "wf-project-plan" if status != "Pending plan" else "wf-impl-plan --replan" if PLAN.exists() else "wf-impl-plan"
+            print(f"Intake: {name} is {status} — next: {cmd}")
     plan = Plan()
     counts = {s: 0 for s in STATUSES}
     for wi in plan.items:
@@ -595,6 +633,8 @@ def validate_plan(plan: Plan, quiet=False):
         for key in ("Goal", "Module", "Priority", "Depends on", "FRs", "Status"):
             if key not in wi.fields:
                 errors.append(f"{wi.id}: missing field **{key}:**")
+        if wi.fields.get("Urgency", "Normal") not in URGENCIES:
+            errors.append(f"{wi.id}: invalid urgency '{wi.fields['Urgency']}' (use {', '.join(URGENCIES)})")
         if plan.summary_hdr and "status" in plan.summary_hdr:
             c = plan.summary_hdr.index("status")
             for _, r in plan.summary_rows:
@@ -654,8 +694,12 @@ def validate_plan(plan: Plan, quiet=False):
             if re.search(r"won'?t", line, re.I):
                 wont |= set(FR_RE.findall(line))
         covered = {fr for wi in plan.items for fr in wi.frs}
+        pending = {fr: name for name, status, frs in intake_records() if status == "Pending plan" for fr in frs}
         for fr in sorted(frd_ids - covered - wont):
-            errors.append(f"{fr} (FRD) is not covered by any WI")
+            if fr in pending:
+                warns.append(f"{fr} (FRD) waits in {pending[fr]} — run wf-impl-plan --replan")
+            else:
+                errors.append(f"{fr} (FRD) is not covered by any WI")
         for fr in sorted(covered - frd_ids):
             warns.append(f"{fr} referenced by the plan but not defined in the FRD")
     else:
@@ -1505,7 +1549,7 @@ def cmd_doctor(a):
 
 # ----------------------------------------------------------------------------- setup and upgrade helpers
 # Filled later by wf-project-plan or by the registers themselves, so open placeholders are normal there.
-PLANNED_DOCS = ["docs/00-registers/**", "docs/03-product/**", "docs/specs/**", "docs/reviews/**",
+PLANNED_DOCS = ["docs/00-registers/**", "docs/02-brainstorm/**", "docs/03-product/**", "docs/specs/**", "docs/reviews/**",
                 "docs/04-tech-specs/sdd.md", "docs/01-methodology/methodology.md"]
 
 

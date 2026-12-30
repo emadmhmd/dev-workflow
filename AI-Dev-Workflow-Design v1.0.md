@@ -107,11 +107,15 @@ Utility: /wf-status  (show tracker, next WI, blockers)   /wf-adr  (record a deci
     │   ├── runbook.md              # Run/build/test/deploy commands
     │   ├── compare-approach.md     # Decision factors for choosing solutions
     │   └── readiness-check.md      # DoR / DoD / Release checklists
-    ├── 02-brainstorm/              # Raw inputs: notes, sheets, diagrams, screenshots
+    ├── 02-brainstorm/              # Inbox for new inputs: notes, sheets, diagrams
+    │   ├── brand/                  # Own logo, colours, fonts (rules)
+    │   ├── ui-inspiration/         # Screenshots of other websites (ideas)
+    │   └── archive/IN-001-initial/ # Inputs already planned + intake.md
     ├── 03-product/
     │   ├── project-overview.md
     │   ├── frd.md                  # Functional reqs, roles matrix, attribute validation
     │   ├── design-direction.md     # UI/UX direction, tokens, tone, references
+    │   ├── brand/                  # Permanent home of the brand files
     │   ├── implementation-plan.md  # PLAN + TRACKER (single source of truth)
     │   ├── implementation-tracker.xlsx  # GENERATED view — never edited by hand
     │   └── automation-test-cases.md     # Aggregated happy-path E2E scenarios
@@ -349,7 +353,7 @@ Sheets: **Dashboard** (counts per status, % done, blockers), **Work Items**, **T
 | **Agents** | Doc (writing), main session (questionnaire) |
 
 **Procedure**
-1. **Ingest:** read everything in `02-brainstorm/`; produce a gap list.
+1. **Ingest:** choose the mode (first plan, or scope update when the FRD has FRs), read the new files in `02-brainstorm/` (never `archive/`); produce a gap list. A scope update asks only about the change and updates only the affected parts.
 2. **Questionnaire (grill phase):** ask in batches of ≤5 questions, highest-impact first. Areas: vision & goals, users & roles, core flows, data & entities, integrations, constraints, NFR specifics beyond NFRD (scale, locales, compliance), design direction (brand, tone, references, density, accessibility level). Each question offers a recommended default. Stop when no Must-level gap remains.
 3. **Challenge:** play devil's advocate on scope — flag contradictions, missing roles, risky assumptions; confirm MVP boundary.
 4. **Constitution check:** confirm SAD/NFRD/Conventions apply as-is; any deviation → ADR.
@@ -359,7 +363,7 @@ Sheets: **Dashboard** (counts per status, % done, blockers), **Work Items**, **T
    - *SDD:* ERD (Mermaid), key sequence/data-flow diagrams, state machines, integration map.
    - *Design Direction:* personality, typography, color, spacing, components, motion, a11y target, anti-patterns, reference screens.
 6. **Review pass:** self-check FRD vs brainstorm (nothing dropped) and FRD vs SDD (every entity used).
-7. Close-Out.
+7. Archive the planned files in `archive/IN-nnn-<slug>/` with `intake.md` (`Pending plan`); brand files move to `03-product/brand/`. Close-Out.
 
 ---
 
@@ -372,7 +376,7 @@ Sheets: **Dashboard** (counts per status, % done, blockers), **Work Items**, **T
 | **Outputs** | `implementation-plan.md`, `implementation-tracker.xlsx`, dependency graph (Mermaid) |
 | **Agents** | Doc |
 
-**Procedure:** algorithm in §7.1. Present the WI list + dependency graph for user approval before writing. `--replan` preserves IDs and statuses of existing WIs, only adds/reorders `Planned` ones, and logs the change in History. Close-Out.
+**Procedure:** algorithm in §7.1. Present the WI list + dependency graph for user approval before writing. `--replan` preserves IDs and statuses of existing WIs, only adds/reorders `Planned` ones, and logs the change in History. It reads the `Pending plan` intake records, orders by urgency (High, Normal, Low) and marks them `Planned`. Close-Out.
 
 ---
 

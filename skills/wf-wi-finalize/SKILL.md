@@ -2,13 +2,13 @@
 name: wf-wi-finalize
 description: Step 9 of the dev-workflow. Closes a Human Approved Work Item — runs the Definition of Done gate, updates SDD/API docs to as-built, registers and CHANGELOG, moves remaining minor findings to the plan backlog, promotes recurring findings into convention Lessons, direct-merges the WI branch into main and marks the WI Done. Use when the user says "wf-wi-finalize WI-nn".
 metadata:
-  version: 1.2.0
+  version: 1.3.0
   usage: "wf-wi-finalize <WI-ID>"
 ---
 
 # wf-wi-finalize — Step 9: Definition of Done, merge, lessons
 
-> **Kit check:** this skill belongs to kit 1.2.0. If `.wf/VERSION` differs, tell the user and stop before changing
+> **Kit check:** this skill belongs to kit 1.3.0. If `.wf/VERSION` differs, tell the user and stop before changing
 > anything: an older project needs `wf-setup --upgrade`, an older plugin needs a plugin update. If a WI is between
 > `In Review` and `Human Approved`, they may finish it first; then use the commands as the project's own `.wf/rules/`
 > describe them.

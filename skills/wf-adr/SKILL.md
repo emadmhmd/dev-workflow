@@ -2,13 +2,13 @@
 name: wf-adr
 description: Records an Architecture Decision Record at any time — allocates the next ADR number, writes it from the template, adds it to the decision log, and records a Project Override when the decision deviates from a fixed document. Use when the user says "wf-adr \"<title>\"" or a hard-to-reverse decision needs recording.
 metadata:
-  version: 1.2.0
+  version: 1.3.0
   usage: "wf-adr \"<title>\" [--status Proposed|Accepted] [--supersedes ADR-nnnn]"
 ---
 
 # wf-adr — record a decision
 
-> **Kit check:** this skill belongs to kit 1.2.0. If `.wf/VERSION` differs, tell the user and stop before changing
+> **Kit check:** this skill belongs to kit 1.3.0. If `.wf/VERSION` differs, tell the user and stop before changing
 > anything: an older project needs `wf-setup --upgrade`, an older plugin needs a plugin update. If a WI is between
 > `In Review` and `Human Approved`, they may finish it first; then use the commands as the project's own `.wf/rules/`
 > describe them.

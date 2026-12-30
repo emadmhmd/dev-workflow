@@ -2,7 +2,7 @@
 name: wf-setup
 description: Step 0 of the dev-workflow. Initialises the spec-driven + test-driven workflow inside a freshly cloned boilerplate repository (copies the .wf kit, creates the docs structure and fixed/variable docs, AGENTS.md/CLAUDE.md, config with run/test commands, smoke check, initial commit). Also upgrades the kit with --upgrade. Use when starting a new project from a boilerplate or when the user says "wf-setup".
 metadata:
-  version: 1.2.0
+  version: 1.3.0
   usage: "wf-setup <project-name> [PROJECT-CODE] [--upgrade]"
 ---
 
@@ -70,7 +70,14 @@ Create (never overwrite existing files):
 docs/00-registers/   doc-register.md, code-register.md, decision-log.md   (from templates)
 docs/01-methodology/ methodology.md (ALWAYS from kit/docs — it is owned by the plugin),
                      runbook.md, compare-approach.md, readiness-check.md   (keep boilerplate's; else kit starters)
-docs/02-brainstorm/  README.md: "Drop raw inputs here: notes, sheets, diagrams, screenshots."
+docs/02-brainstorm/  README.md: "Inbox: drop new inputs here, at the start and for every scope change (notes, sheets,
+                     diagrams, designs of this product). Add 'Priority: High', 'Normal' or 'Low' to say when to build it.
+                     Then run wf-project-plan, which moves planned files to archive/."
+                     brand/README.md: "Your own logo, colours, fonts and brand guide. Followed exactly; moved to
+                     docs/03-product/brand/ after planning."
+                     ui-inspiration/README.md: "Screenshots of other websites, and links in notes.md. Optional file names:
+                     like-… or avoid-…. Used as ideas, never copied."
+                     archive/README.md: "Inputs already planned, one folder per run. Not read again."
 docs/03-product/     project-overview.md, frd.md, design-direction.md, automation-test-cases.md (from templates)
 docs/04-tech-specs/  sad.md, nfrd.md, conventions/{fe,be,db,api,git}.md   (keep boilerplate's; else kit starters)
                      sdd.md (template), adr/
@@ -154,8 +161,8 @@ overall coverage, which later WIs may not lower) and `python .wf/scripts/wf.py d
 `chore(wf): initialise dev-workflow kit for <project-name>` (nothing is pushed).
 
 ### 12. Close-Out
-Follow `.wf/rules/close-out.md` (no WI). Next command: put raw inputs in `docs/02-brainstorm/`,
-then run `wf-project-plan "<Project Name>"`.
+Follow `.wf/rules/close-out.md` (no WI). Next command: put raw inputs in `docs/02-brainstorm/` (your logo, colours and
+fonts in `brand/`, screenshots of websites you like in `ui-inspiration/`), then run `wf-project-plan "<Project Name>"`.
 
 ## --upgrade
 1. **Check first** — from the project root run the script of the kit you are about to install, not the project's:
