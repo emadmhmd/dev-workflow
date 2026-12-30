@@ -15,7 +15,8 @@ metadata:
 
 Read: `.wf/rules/conventions-for-agents.md`, `.wf/rules/id-scheme.md`, `.wf/rules/lifecycle.md`,
 `docs/03-product/frd.md`, `docs/04-tech-specs/sdd.md`, `docs/03-product/project-overview.md` (project
-type and scope).
+type and scope), and every `docs/02-brainstorm/archive/IN-*/intake.md` with the status `Pending plan`, in number order.
+The records carry the approved change and its urgency; don't read the archived files again unless a record is unclear.
 Role: `doc-writer` (optional). Mission: `python .wf/scripts/wf.py mission start wf-impl-plan`.
 
 ## Procedure (new plan)
@@ -28,6 +29,8 @@ Role: `doc-writer` (optional). Mission: `python .wf/scripts/wf.py mission start 
    Prefactoring that makes later slices easy goes first.
 5. **Priority** — by project type: MVP → everything inside the boundary first; POC → the shortest path to an
    answer, nothing else; full build → phase by phase. Then MoSCoW from the FRD; Must first within dependency constraints; Won't FRs are not planned.
+   **Urgency** from the records comes on top (`.wf/rules/lifecycle.md` § Scope changes): High WIs first with the WIs they
+   depend on, Low WIs last. Write it in the WI's **Urgency** field.
 6. **Group into WIs** — topological order, clustered by module (one module, max two), **3–8 tasks**,
    one focused session each. **Size against the review budget:** read `quality.review_budget_max_lines` from
    `.wf/config.json` and estimate each WI's changed *source* lines (tests, docs, lock and generated files
@@ -42,15 +45,24 @@ Role: `doc-writer` (optional). Mission: `python .wf/scripts/wf.py mission start 
    front matter, Summary table, dependency graph, then one block per WI exactly in the template's
    format (all statuses `Planned`, History row `— → Planned`). Keep the exact field labels — the
    script parses them.
-10. `python .wf/scripts/wf.py validate` must report 0 errors. Fix and re-run until it does.
+10. Set each record you planned to `Planned`, then `python .wf/scripts/wf.py validate` must report 0 errors. Fix and re-run until it does.
 11. Close-Out (`.wf/rules/close-out.md`). Mention that `wf-tracker` produces the xlsx view on demand.
     Next command: `wf-wi-plan <first WI>` (specs may be written ahead for several WIs — CR1).
 
 ## --replan (scope change)
+- **Start from the records.** Handle every `Pending plan` record, in number order. No record → work from the change the
+  user describes; if it isn't in the FRD yet, `wf-project-plan` comes first.
+- **Existing WIs:** apply `.wf/rules/lifecycle.md` § Scope changes. Check the status now, it may have moved on since the
+  record was approved. A `Specified` WI goes back to `Planned` first. Started and `Done` WIs are never edited: the
+  change becomes a new WI. Ask only when it makes a started WI pointless.
+- **Order:** by urgency as in that section; IDs stay, only the position of `Planned` WIs in the plan changes.
 - Preserve IDs, statuses, tasks and History of existing WIs. Never renumber.
 - Only `Planned` WIs may be reordered, merged, split (also when over the review budget) or removed (removed → keep the block with a
   History note and status `Blocked` reason "descoped", or delete only if the user confirms).
 - New WIs get the next numbers (`wf.py next-id wi`); new tasks in existing `Planned` WIs get the next
   task numbers. Pull items from the plan's `## Backlog` section into WIs where they fit.
+- **Present for approval before writing:** new, changed and moved WIs, the new order, and the size estimates. Nothing else
+  is asked again.
 - Bump `version` in front matter; add a History row "replan: <summary>" to every affected WI.
+- Set each handled record to `Planned` and note the WI IDs in it.
 - `validate` → 0 errors, show the diff summary to the user, Close-Out.
