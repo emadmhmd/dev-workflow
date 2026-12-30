@@ -38,5 +38,12 @@ WCAG 2.2 level: {{AA}}. Keyboard, screen reader, zoom 200%, RTL (if any locale n
 - Hard-coded colours outside tokens; modals for tasks that need no interruption
 
 ## 10. References
-| Reference (URL / screenshot in 02-brainstorm) | What to take from it |
+| Reference (URL / screenshot in `docs/02-brainstorm/archive/IN-…/ui-inspiration/`) | What to take from it, or avoid |
 |---|---|
+Patterns only: never another site's logo, images, text or exact design.
+
+## 11. Brand (fixed)
+Files: `docs/03-product/brand/`. These rules win over every other section and over any reference. No brand yet → "none".
+
+| Asset | File or value | Rule (where, minimum size, background) |
+|---|---|---|

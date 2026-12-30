@@ -7,6 +7,10 @@
 <!--
   Filled by wf-project-plan, step 5: replace SAMPLES below, nothing else. Two or three candidates that
   really differ (not one design in three colours). Use the product's own words and data in `product`.
+  `layout` is "sidebar", "topbar" or "split" (list beside detail). `inspiredBy` names the reference and what was taken
+  from it; leave it out if there is none. With a brand, set `product.logo` (and `logoDark`), for example
+  "brand/logo.svg", and give every candidate the brand's colours and fonts; without one, `product.name` is shown.
+  Load a brand font with an @font-face rule that points at brand/.
   Fonts must be ones the project can ship; load them with a <link> if they aren't system fonts.
   Open the file in a browser. The contrast figures are calculated from the colours.
 -->
@@ -14,9 +18,19 @@
   * { box-sizing: border-box; margin: 0; }
   body { font: 16px/1.5 system-ui, sans-serif; background: #ececec; color: #1b1b1b; padding: 24px; }
   body > h1 { font-size: 22px; } body > p { margin: 4px 0 24px; max-width: 70ch; }
-  main { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; }
+  main { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); align-items: start; }
   .candidate > h2 { font-size: 18px; } .candidate > p { margin-bottom: 12px; }
-  .surface { background: var(--bg); color: var(--text); font-family: var(--body); padding: var(--space); border-radius: 6px; margin-bottom: 12px; }
+  .surface { container-type: inline-size; background: var(--bg); color: var(--text); font-family: var(--body); border-radius: 6px; margin-bottom: 12px; overflow: hidden; }
+  .page { padding: var(--space); min-width: 0; }
+  .nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: calc(var(--space) * .75) var(--space); background: var(--surface); border-bottom: 1px solid var(--border); font-size: 14px; }
+  .nav img { height: 28px; max-width: 140px; object-fit: contain; } .nav b { font: var(--headingWeight) 16px var(--heading); }
+  .nav span { padding: 6px 0; color: var(--muted); } .nav .here { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px var(--primary); }
+  @container (min-width: 420px) {
+    .sidebar { display: grid; grid-template-columns: 124px 1fr; }
+    .sidebar .nav { flex-direction: column; align-items: stretch; flex-wrap: nowrap; border-bottom: 0; border-right: 1px solid var(--border); }
+    .sidebar .nav img { align-self: flex-start; max-width: 100%; } .sidebar .nav .here { box-shadow: inset 3px 0 var(--primary); padding-left: 10px; }
+    .split .cards { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space); align-items: start; } .split .cards .card { margin-bottom: 0; }
+  }
   .surface h3 { font: var(--headingWeight) 30px/1.15 var(--heading); margin-bottom: calc(var(--space) * .5); }
   .muted { color: var(--muted); }
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space); margin: var(--space) 0; }
@@ -41,14 +55,14 @@
 <main id="out"></main>
 <script>
 const SAMPLES = {
-  product: { heading: "Orders", intro: "12 orders are waiting to be packed.", card: "Order 1042", cardText: "3 items for Mona Adel, due today.",
+  product: { name: "Packline", nav: ["Orders", "Customers", "Reports"], heading: "Orders", intro: "12 orders are waiting to be packed.", card: "Order 1042", cardText: "3 items for Mona Adel, due today.",
              primary: "Start packing", secondary: "View details", field: "Tracking number", value: "12-", error: "Enter all 10 digits of the tracking number." },
   candidates: [
-    { name: "A · Quiet tool", why: "Dense and neutral, for people who work in it all day.",
+    { name: "A · Quiet tool", why: "Dense and neutral, for people who work in it all day.", layout: "sidebar",
       heading: "system-ui, sans-serif", headingWeight: 650, body: "system-ui, sans-serif", space: "16px", radius: "6px",
       light: { bg: "#ffffff", surface: "#f6f7f9", text: "#16191d", muted: "#555d68", border: "#cfd5dc", primary: "#1f5fbf", onPrimary: "#ffffff", danger: "#b3261e" },
       dark: { bg: "#14171b", surface: "#1d2126", text: "#eceff2", muted: "#a5aeb8", border: "#3a424b", primary: "#8ab8ff", onPrimary: "#0c1a2e", danger: "#ffb4ab" } },
-    { name: "B · Warm editorial", why: "Calm and spacious, for people who visit now and then.",
+    { name: "B · Warm editorial", why: "Calm and spacious, for people who visit now and then.", layout: "topbar",
       heading: "Georgia, serif", headingWeight: 500, body: "Georgia, serif", space: "26px", radius: "0px",
       light: { bg: "#fbf6ee", surface: "#ffffff", text: "#2b211a", muted: "#6b5a4d", border: "#dccfbf", primary: "#8a3b12", onPrimary: "#ffffff", danger: "#a01b1b" },
       dark: { bg: "#1f1813", surface: "#2a211a", text: "#f4eadf", muted: "#c0ad9b", border: "#4b3c30", primary: "#f0a67a", onPrimary: "#2b1206", danger: "#ffb3a7" } },
@@ -60,14 +74,18 @@ const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const PAIRS = [["text", "bg"], ["text", "surface"], ["muted", "bg"], ["muted", "surface"], ["onPrimary", "primary"], ["danger", "surface"]];
 
-function surface(c, colours) {
+function surface(c, colours, mode) {
   const p = SAMPLES.product;
+  const logo = (mode === "dark" && p.logoDark) || p.logo;
+  const nav = el("div", { className: "nav" }, logo ? el("img", { src: logo, alt: p.name || "Logo" }) : el("b", { textContent: p.name || "" }),
+    ...(p.nav || []).map((x, i) => el("span", { className: i ? "" : "here", textContent: x })));
   const id = `f${Math.random().toString(36).slice(2)}`;
-  const box = el("div", { className: "surface" },
-    el("h3", { textContent: p.heading }), el("p", { className: "muted", textContent: p.intro }),
+  const page = el("div", { className: "page" },
+    el("h3", { textContent: p.heading }), el("p", { className: "muted", textContent: p.intro }), el("div", { className: "cards" },
     el("div", { className: "card" }, el("h4", { textContent: p.card }), el("p", { className: "muted", textContent: p.cardText }),
       el("div", { className: "row" }, el("button", { className: "primary", textContent: p.primary }), el("button", { className: "secondary", textContent: p.secondary }))),
-    el("div", { className: "card" }, el("label", { htmlFor: id, textContent: p.field }), el("input", { id, value: p.value }), el("p", { className: "error", textContent: p.error })));
+    el("div", { className: "card" }, el("label", { htmlFor: id, textContent: p.field }), el("input", { id, value: p.value }), el("p", { className: "error", textContent: p.error }))));
+  const box = el("div", { className: "surface" }, el("div", { className: c.layout || "topbar" }, nav, page));
   for (const [k, v] of Object.entries({ ...colours, heading: c.heading, headingWeight: c.headingWeight, body: c.body, space: c.space, radius: c.radius })) box.style.setProperty(`--${k}`, v);
   return box;
 }
@@ -80,14 +98,14 @@ function checks(colours) {
   return t;
 }
 for (const c of SAMPLES.candidates) {
-  const s = el("section", { className: "candidate" }, el("h2", { textContent: c.name }), el("p", { textContent: c.why }));
+  const s = el("section", { className: "candidate" }, el("h2", { textContent: c.name }), el("p", { textContent: c.why + (c.inspiredBy ? ` Inspired by ${c.inspiredBy}.` : "") }));
   for (const mode of ["light", "dark"]) {
     if (!c[mode]) continue;
     const sw = el("div", { className: "swatches" });
     for (const [k, v] of Object.entries(c[mode])) { const i = el("i"); i.style.background = v; sw.append(el("div", {}, i, `${k} ${v}`)); }
     const d = el("details", {}, el("summary", { textContent: `Colours and contrast (${mode})` }), sw, checks(c[mode]));
     d.open = PAIRS.some(([f, b]) => contrast(c[mode][f], c[mode][b]) < 4.5);
-    s.append(surface(c, c[mode]), d);
+    s.append(surface(c, c[mode], mode), d);
   }
   document.getElementById("out").append(s);
 }
