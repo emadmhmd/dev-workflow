@@ -21,7 +21,7 @@ flowchart LR
 
 ## WI-01-foundation — Foundation & scaffold
 - **Goal:** <one sentence outcome>
-- **Module:** CORE · **Priority:** Must · **Depends on:** —
+- **Module:** CORE · **Priority:** Must · **Urgency:** Normal · **Depends on:** —
 - **FRs:** FR-CORE-001
 - **Spec:** docs/specs/WI-01-foundation/
 - **Status:** Planned · **Branch:** wi/WI-01-foundation
@@ -36,3 +36,9 @@ flowchart LR
 |---|---|---|---|
 | {{DATE}} | — → Planned | wf-impl-plan | Created |
 -->
+
+## Backlog
+Ideas for later. No FR IDs here: an FR in the FRD must be covered by a WI or have the priority Won't.
+
+| Idea | Module | Source | Note |
+|---|---|---|---|

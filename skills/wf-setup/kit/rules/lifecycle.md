@@ -52,6 +52,25 @@ The old verdict stops counting and every dimension runs again.
 **`--force` belongs to the user.** It skips the checks, so a skill never uses it on its own: say what was
 refused and why, and use it only after the user explicitly agrees. It needs `--why` and is logged in History.
 
+## Scope changes — what happens to an existing WI
+Used by `wf-project-plan` (impact table) and `wf-impl-plan --replan` (carries it out).
+
+| WI status | When its scope changes |
+|---|---|
+| Planned | Update it directly |
+| Specified | `wf.py set-status <WI> Planned --by wf-impl-plan --note "scope change IN-nnn"`, update it, then `wf-wi-plan <WI>` revises the affected parts of the spec |
+| In Progress … Human Approved | Finish it as it is; the change becomes a new WI. If the change makes it pointless, ask the user whether to finish or stop it |
+| Blocked | Use the row for the status it had before it was blocked |
+| Done | Always a new WI |
+
+A removed feature keeps its FR row with priority `Won't` and a short reason. If it is already built, propose a WI
+that removes the code.
+
+**Urgency** (`High`, `Normal`, `Low`) says when to build a WI; Priority (MoSCoW) says how necessary it is. Order of the
+`Planned` WIs in the plan: High first, together with the `Planned` WIs they depend on; then Normal, by dependencies and MoSCoW;
+Low last, unless another WI depends on it. Nothing moves ahead of a WI that is `Specified` or already started. A WI
+without the field is Normal.
+
 ## Definition of Ready — checked at the end of `wf-wi-plan`
 Checklist: `.wf/checklists/dor.md`. **Dependencies do NOT need to be Done** to specify a WI (CR1):
 you may plan ahead. Instead, the DoR requires each dependency's contract to be known
