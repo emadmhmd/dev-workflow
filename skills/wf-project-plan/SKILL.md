@@ -138,7 +138,8 @@ for approval or corrections.
 Only after the approval in step 7:
 1. Complete the record: requirements with their urgency, notes, who approved.
 2. Move the listed files into the record's folder, keeping subfolders (`ui-inspiration/…`); use `git mv` for tracked
-   files. Exception: `brand/` files belong in `docs/03-product/brand/`; check the copies there, then remove the originals.
+   files. Exception: `brand/` files belong in `docs/03-product/brand/`; copy any that step 5 didn't, check
+   the copies, then remove the originals.
    README files and excluded files stay.
 3. Update every link to a moved file (FRD *Source* column, `design-direction.md` § References).
 4. Set the record's status to `Pending plan`. The documents and the moved files go into one commit.
